@@ -8,8 +8,8 @@ import { it, plug } from './kit.js'
 test.describe('插件关在笼子里', { concurrency: 4 }, () => {
   const bad = async (app, code) => { const p = await plug(app, 'x', code, false); assert.equal(p.st, 'bad'); return p.why }
   it('写不了别处、开不了程序、没说要上网就上不了', async ({ app, ws }) => {
-    const w = await Promise.all([bad(app, "import { writeFileSync } from 'node:fs'\nexport const before = async (s) => writeFileSync(s.ws + '/x', '1')"), bad(app, "import { execFileSync } from 'node:child_process'\nexport const before = async () => execFileSync('/bin/ls')"), bad(app, "export const after = async () => { await fetch('https://example.com') }"), bad(app, "import { get } from 'node:http'\nexport const after = () => new Promise((ok, no) => get('http://127.0.0.1:9', ok).on('error', no))")])
-    assert.match(w[0], /插件不能写/); assert.match(w[1], /插件不能启动其他程序/); assert.match(w[2], /export const net = true/); assert.match(w[3], /插件不能访问网络/)
+    const w = await Promise.all([bad(app, "import { writeFileSync } from 'node:fs'\nexport const before = async (s) => writeFileSync(s.ws + '/x', '1')"), bad(app, "import { execFileSync } from 'node:child_process'\nexport const before = async () => execFileSync('/bin/ls')"), bad(app, "export const after = async () => { await fetch('https://example.com') }"), bad(app, "import { get } from 'node:http'\nexport const after = () => new Promise((ok, no) => get('http://127.0.0.1:9', ok).on('error', no))"), bad(app, "import { lookup } from 'node:dns/promises'\nexport const after = () => lookup('example.com')")])
+    assert.match(w[0], /插件不能写/); assert.match(w[1], /插件不能启动其他程序/); assert.match(w[2], /export const net = true/); assert.match(w[3], /插件不能访问网络/); assert.match(w[4], /插件不能访问网络/)
   })
   it('会上网的：真上得了网，但只能读工作区', async ({ app, ws, root }) => {
     const srv = createServer((q, r) => r.end('在')); await new Promise((ok) => srv.listen(0, '127.0.0.1', ok)); writeFileSync(join(root, 'secret'), 'x')

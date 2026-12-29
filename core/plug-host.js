@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 
-const [file, dir, trial] = process.argv.slice(2), HOOKS = ['before', 'after', 'minute'], out = (o) => process.stdout.write(JSON.stringify(o) + '\n')
+const [file, dir, trial, shut] = process.argv.slice(2), HOOKS = ['before', 'after', 'minute'], out = (o) => process.stdout.write(JSON.stringify(o) + '\n')
 console.log = console.info = console.debug = console.error // 标准输出是跟 Moyyi 说话用的
 const ACT = { FileSystemWrite: '写', FileSystemRead: '读', ChildProcess: '启动其他程序', Net: '访问网络', WorkerThreads: '创建线程' }
 /** 出的错，说成一句人话，带上在第几行 */
 function plain(e) {
   for (let c = e; c; c = c.cause) if (c.code === 'ERR_ACCESS_DENIED') return `插件不能${ACT[c.permission] ?? (/connect|getaddrinfo|allow-net/.test(c.message) ? '访问网络' : '执行此操作')}${c.resource && c.permission?.startsWith('File') ? '：' + c.resource : ''}`
+  if (shut) for (let c = e; c; c = c.cause) if ((c.code === 'EPERM' && /^(connect|bind|listen|send)/.test(c.syscall)) || /^(getaddrinfo|getnameinfo|query)/.test(c.syscall)) return '插件不能访问网络' // 系统沙盒拦下的
   const at = String(e?.stack ?? '').split('\n').map((l) => l.includes(file) && /:(\d+):\d+\)?$/.exec(l)?.[1]).find(Boolean); return `${e?.message ?? e}${at ? `（第 ${at} 行）` : ''}`.slice(0, 400)
 }
 process.on('uncaughtException', (e) => { out({ oops: plain(e) }); process.exit(1) })
