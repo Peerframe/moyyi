@@ -1,0 +1,18 @@
+'use strict'
+/* ⌘K：找对话、找空间里的东西，也能直接去做一件事。没写字时是最近的几段对话 */
+/** 能直接去的地方。k 是平时会怎么叫它，用来找 */
+const ACTS = () => [['plus', '新对话', '新建 对话 new', () => fresh(), '⌘ N'], ['addf', '添加工作区', '文件夹 添加 工作区 workspace', () => { S.find = null; draw(); post({ c: 'pick' }) }, '⌘ O'], ['stack', '空间', 'space 图片 网页 文档', () => space()], ['ext', '插件', 'plugin', () => plugs()], ...PARTS.map(([k, t, i]) => [i, `设置：${t}`, `设置 ${t} ${{ look: '主题 深色 浅色 文字 字号 权限 发送 外观', agent: 'claude codex 额度 版本 模型 登录 更新', bell: '通知 声音 角标 提醒', data: '空间 占用 清除 副本 文件夹', keys: '快捷键 键盘' }[k]}`, () => settings(k), k === 'look' ? '⌘ ,' : undefined])]
+function finds() {
+  const f = S.find, q = f.q.trim(), w = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (x) => w.every((y) => x.toLowerCase().includes(y))
+  if (!q) return [...S.chats.values()].sort((a, b) => b.at - a.at).slice(0, 12).map((c) => ({ k: c.id, g: '最近的对话', c }))
+  return [...f.l.map((x) => ({ k: x.id, g: '对话', c: S.chats.get(x.id), x: x.x })).filter((x) => x.c), ...(SP.l ?? []).filter((x) => hit(`${nameOf(x)} ${x.p.split('/').at(-1)}`)).slice(0, 6).map((x) => ({ k: x.p, g: '空间', i: 'file', t: nameOf(x), s: `${nm(x.ws)}　${ago(x.at)}`, go: () => { space(); SP.on = x.p; draw() } })),
+    ...ACTS().filter(([, t, k]) => hit(`${t} ${k}`)).slice(0, 5).map(([i, t, , go, s]) => ({ k: t, g: '操作', i, t, s, go })), { k: '+', g: '操作', i: 'new', t: `用“${q.length > 20 ? q.slice(0, 20) + '…' : q}”新建对话`, plain: 1, go: () => { fresh(); S.draft.new = q; draw() } }]
+}
+function finder() {
+  const f = S.find, l = finds(), q = f.q.trim(), w = q.toLowerCase().split(/\s+/)[0], at = () => Math.min(f.i, l.length - 1), i = at(), go = (x) => { if (!x) return; if (x.c) { S.find = null; open(x.c.id) } else x.go() }
+  const mark = (x) => { const k = w ? x.toLowerCase().indexOf(w) : -1; return k < 0 ? x : [x.slice(0, k), h('mark', null, x.slice(k, k + w.length)), x.slice(k + w.length)] }, move = (n) => { f.i = (at() + n + l.length) % l.length; paint(); document.querySelector('.fr.on')?.scrollIntoView({ block: 'nearest' }) }, none = q && f.done === f.q && !l.some((x) => x.c)
+  return h('div', { key: 'fd', class: 'fd', onpointerdown: (e) => { if (e.target === e.currentTarget) { S.find = null; draw(); focus() } } }, h('div', { class: 'fb', role: 'dialog', 'aria-modal': 'true', 'aria-label': '搜索' }, h('label', { class: 'fi' }, ic('find'), h('input', { key: 'fq', id: 'fq', autocomplete: 'off', spellcheck: 'false', 'aria-label': '搜索', placeholder: '搜索对话、空间和操作', value: f.q, oninput: (e) => { f.q = e.target.value; f.i = 0; post({ c: 'find', q: f.q }); draw() }, onkeydown: (e) => { if (e.isComposing || e.keyCode === 229) return; const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (n && l.length) { e.preventDefault(); move(n) } if (e.key === 'Enter') { e.preventDefault(); if (!f.q.trim() || f.done === f.q) go(l[at()]) } } })),
+    none ? h('p', null, '没有匹配的对话') : null,
+    l.length ? h('div', { class: 'fs' }, l.map((x, k) => [x.g !== l[k - 1]?.g ? h('h3', { key: 'g' + x.g }, x.g) : null, h('button', { key: x.g + x.k, class: 'fr' + (k === i ? ' on' : ''), onpointermove: () => { if (f.i !== k) { f.i = k; draw() } }, onclick: () => go(x) }, x.c ? h('i', { class: 'sl0' }, x.c.wait ? h('i', { class: 'dt' }) : x.c.run ? h('i', { class: 'sp' }) : null) : ic(x.i), h('span', { class: 't' }, x.plain ? x.t : mark(x.c ? x.c.t : x.t)), h('small', null, x.c ? `${x.c.plug ? '插件' : nm(x.c.ws)}　${ago(x.c.at)}` : x.s ?? ''), x.x ? h('span', { class: 'x' }, mark(x.x)) : null)])) : null,
+    h('div', { class: 'kf' }, h('span', null, '↑↓ 选择'), h('span', null, '回车 打开'), h('span', null, 'Esc 关闭'))))
+}

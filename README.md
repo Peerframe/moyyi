@@ -1,90 +1,208 @@
 # moyyi
 
-A personal, general-purpose agent with a small, self-owned core. Capabilities such as model
-providers and tools are plugins.
+一个窗口，选一个文件夹，跟 Claude Code 或 Codex 说话。看得到过程，能审批、能停、能续接。
+话里点了名，它们就自己接力：“Claude Code 来改，改完给 Codex 检查，有问题直接改，都好了再叫我”。
+改得不对，一下就能放回原来的样子。
+一个的额度用完了，换另一个从做到一半的地方接着做，或者等到恢复自动继续。
+想要的小改动说一句就做成插件；别家出了新版，先拿你的插件试一遍，合得上才换。
+用你电脑上装好、登录好的 `claude` 和 `codex`，走会员额度。没有依赖包，不开对外的网络端口。
+命令行的 `codex` 和 Codex 桌面版自带的那个都有时，用版本新的：旧的用不了新模型。
 
-Start with the **[system overview](docs/system-overview.md)** for the whole task flow, current
-versions, user capabilities, evidence and next engineering checkpoint.
-
-The self-owned core, SQLite, CLI, controlled file tools, native sandboxed commands, recovery,
-instructions, Skills and provider/web adapters are implemented. A
-[local installable candidate](docs/installation.md) and bounded DeepSeek read/tool continuation
-have passed acceptance. Broader project-answer quality remains unresolved; real Anthropic and
-SearXNG acceptance is still pending. Candidate branches and installed versions are distinguished
-in the overview. This is not an official release.
-
-Start an offline terminal with `npm run moyyi -- --demo`, or explicitly connect a trusted host
-using `--host FILE`. The demo is a finite script, not an LLM. See [CLI usage](docs/cli.md),
-[DeepSeek configuration](docs/deepseek.md) and [future scope](docs/roadmap.md).
-
-The [M1 desktop candidate](docs/desktop.md) adds a macOS arm64 read-only window over the same
-runtime: choose a directory, ask with the existing Flash connection, approve reads and reopen
-history. Installed/live evidence is tracked separately in the system overview.
-
-## Development setup
-
-For a source checkout, use Node 26 and npm ≥ 11 (bundled with Node 26). For a tarball installation,
-follow [installation.md](docs/installation.md); contributor commands below require the repository.
-
-```bash
-npm install
-npm run check
+```sh
+npm start        # 做出 build/moyyi.app 并打开
+npm test         # 核心测试：真的 claude 和 codex 程序 + 假模型，不花额度，不用登录
 ```
 
-## Commands
+界面走一遍要借一个现成的 Playwright，用法写在 `AGENTS.md`。改代码前也先看它：规矩、文案和已经否掉的东西都在那里。
 
-| Command | What it does |
-|---|---|
-| `npm run moyyi -- --help` | Show CLI modes, session controls and development options |
-| `npm run moyyi -- --demo` | Open the offline scripted terminal using real read-only file tools |
-| `npm run check` | Typecheck, lint, tests (including layer boundaries and the format lock) |
-| `npm run eval` | Run the public task suite with the null baseline; [explicit runtime/model opt-in](docs/runtime-evaluation.md) |
-| `npm run eval:runtime` | Run offline real-runtime/task-harness conformance |
-| `npm run eval:core` | Run deterministic core conformance/fault scenarios (no paid model) |
-| `npm run eval:files` | Run deterministic real-file capability scenarios |
-| `npm run demo:files` | Demonstrate real list/search/read with scripted responses and disposable files |
-| `npm run eval:deepseek` | Run deterministic provider/file/record-replay scenarios |
-| `npm run demo:deepseek-replay` | Demonstrate synthetic DeepSeek SSE, real file tools and exact model replay |
-| `npm run eval:shell` | Run offline scenarios through real sandboxed processes |
-| `npm run eval:long-sessions` | Run offline long-history and summary-rejection scenarios |
-| `npm run eval:anthropic` | Run offline Anthropic tools/replay/compaction/failure scenarios |
-| `npm run eval:web` | Run offline web authority and injection-attempt scenarios |
-| `npm run eval:instructions` | Verify default/project guidance loading and authority with scripted models |
-| `npm run eval:skills` | Verify selected Skills loading, refresh and authority with scripted models |
-| `npm run demo:scripted` | Demonstrate a complete scripted agent loop using disposable storage |
-| `npm run build` | Clean and compile production code to `dist/` |
-| `npm run package:candidate` | Create a local private tarball, checksum and inventory |
-| `npm run verify:package` | Package, install outside the repo and verify CLI, PTY, client and declarations |
-| `npm run desktop:package` | Build a self-contained local macOS arm64 desktop candidate |
-| `npm run verify:desktop` | Verify the existing app's bundled Node, host, SQLite and parser outside the repo |
+## 怎么拼起来的
 
-## Layout
+| 位置 | 做什么 |
+| --- | --- |
+| `core/claude.js` | 跟 `claude` 程序来回说话：过程、审批、停下、续接、报错 |
+| `core/codex.js` | 跟 `codex` 程序做同样的事，走它的 `app-server` |
+| `core/safe.js` | 哪些命令只是看看，可以替你放行；哪些可以在一段对话里不再问 |
+| `core/say.js` | 两家共用的话：接力的规矩、交接那一行 |
+| `core/agents.js` | 接了哪几个 Agent |
+| `core/app.js` | 全部状态：对话、谁在做、谁在等你、什么时候交给谁 |
+| `core/plug.js`、`core/plug-host.js` | 插件：写、试、开关；每个插件关在自己的进程里跑 |
+| `core/desk.js` | 把插件的工具递给两家 Agent，每一轮开一个本机套接字，用完就关 |
+| `plugins/` | 跟着 moyyi 一起来的现成插件，现在有“应用” |
+| `core/plug-help.md` | 写给 Agent 看的插件说明，做插件时放一份在旁边 |
+| `core/keep.js`、`core/trial.js` | 留一份在用的程序，有新版先试，换和退回 |
+| `core/fake.js` | 假模型。试新版和测试都用它 |
+| `core/snap.js` | 比出一轮里到底改了哪些文件 |
+| `core/back.js` | 留着改之前的样子，放回去、再放上来 |
+| `core/space.js`、`ui/space.js`、`ui/space.css` | 空间：收做出来的东西，画缩略图，那一页的样子 |
+| `core/view.js` | 把改过的网页、图片、文档整理成一份能直接看的，去掉脚本和外部资源 |
+| `core/risk.js` | 一条命令会连到哪里、会不会删除或发布，只管卡片上怎么写 |
+| `core/room.js` | 数 moyyi 自己存的东西各占多少 |
+| `core/store.js` | 每段对话存成一个 JSON 文件，图片放旁边 |
+| `core/main.js` | 入口，跟窗口之间一行一条 JSON |
+| `ui/` | 界面。不用框架，不用打包。`side.js` 左侧和工作区，`dock.js` 输入框上方那一条和结果卡片，`panel.js` 右侧的预览、改动、过程，`set.js` 设置，`go.js` 搜索，`up.css` 这几处的样子，`plugs.js` 插件页，`frame.html` 装插件自己那一页的壳，`names.js` 看话里叫了谁 |
+| `mac/main.swift` | 窗口：系统自带的网页视图，加菜单、选文件夹、登录、系统通知、Dock 数字、拷贝、在访达里显示、废纸篓、退出提醒 |
+| `mac/icon/` | 图标（临时版）。源文件是 `moyyi.icon`，用 Icon Composer 改；改完用 Xcode 的 `actool` 重新编译出旁边两个文件：`xcrun actool mac/icon/moyyi.icon --compile mac/icon --app-icon moyyi --output-partial-info-plist /tmp/p.plist --platform macosx --minimum-deployment-target 14.0` |
 
-| Path | Contents |
-|---|---|
-| `src/contracts/persisted` | The on-disk format, versioned and locked by fixtures |
-| `src/contracts` | Model, tool, plugin and client protocol contracts; ports |
-| `src/core` | Run loop, tool executor, approvals, cancellation, budgets and recovery |
-| `src/store`, `src/context`, `src/policy` | Persistence, context assembly and base permissions |
-| `src/runtime` | Plugin registry, wiring, client protocol |
-| `src/plugins/<name>` | Model providers, tools, default/project instructions and Skills; see the [plugin inventory](docs/architecture.md#plugin-inventory) |
-| `src/cli` | Terminal client |
-| `evals/` | Task suite and harness |
-| `docs/` | Architecture, roadmap, threat model, decisions, recipes |
+要接别的 Agent，照 `runClaude` 的样子再写一个，加进 `core/agents.js`。
 
-Use [the system overview](docs/system-overview.md) to choose the work, then
-[architecture](docs/architecture.md) and the relevant [recipe](docs/recipes/) to implement it.
+## 工作区
 
-## License
+一个工作区就是一个文件夹，左侧按它分组。
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+- 点名字收起、展开，收着的重开还收着；里面有等你的，收起来也看得到。
+- `…` 或右键：编辑（改名字、换文件夹）、在访达里显示、从列表拿掉。拿掉只是不列出来，文件夹和对话都留着，对话归到“未分组”。改名字只改 moyyi 里的叫法，不动文件夹。
+- `+` 在这个工作区里新开对话。
+- 文件夹搬走或改名了，会写“找不到”，换成新位置，里面的对话一起过去，前面说过的还记得。换了以后，“这段对话里不再问”要重新点。正在做事的时候不能换。
+- 项目里只有 `CLAUDE.md`、没有 `AGENTS.md` 时，Codex 也照 `CLAUDE.md` 来。
 
-Controlled file creation, editing, snapshots and undo are merged in phase 2,
-with explicit workspace grants. See [write usage](docs/writes.md) and
-[acceptance status](docs/tasks/2026-10-25-phase-2-writes.md). Run `npm run eval:writes` for
-eight offline scenarios with real filesystem and SQLite effects in disposable workspaces.
-Phase 3 follows accepted D6: native sandbox default, Docker optional. Phase 6 is limited to a local candidate; registry publication, release tags and official installers are not started.
+## 接力
 
-Document reading: the [seven-format document candidate](docs/documents.md) adds PDF, Word, Excel,
-PowerPoint and OpenDocument body text under the existing read permission. It includes native parser
-isolation and source/hash/coverage information. OCR and paid model task acceptance remain separate.
+- 发出去之前，输入框右下角就写着谁先谁后。光提到名字不算点名；你在菜单里自己选了谁，就以你选的为准。
+- 每个 Agent 记着自己看到哪里。换人时只带它没看过的：你的原话、上一个的回复、改动（逐行，约 1.2 万字以内）、图片。交接条点开看到的，和送过去的是同一份。
+- 做完一步，Agent 在最后一行写交给谁、请它做什么。moyyi 收走这一行，画成交接条。忘了写，就交给点了名还没出场的那个。
+- 做到一半出错（比如没登录、没额度），解决了点“重试”，从那次交接重新开始，前面做好的不用重来。
+- 都好了、要问你、出错、你按了停，都会停下来等你。来回交了 8 次还没定，也停。
+- 要你点头的事，接力时照样先问。
+
+## 放回去
+
+- 点“需要修改”、中途停下、出错时，或者在改动栏下面，都能把这件事改过的文件放回原来的样子。放回去以后还能再放上来，也能再往前放一次。
+- 动之前先核对：文件还是它改完的那个样子才动。你后来自己改过的不碰，会写明是哪个。
+- 跑命令期间变的文件也可能是你自己改的，所以有这种文件时分成两个按钮：“仅撤销 Agent 的改动”和“撤销全部”。
+- 接力时几个 Agent 改的算一件事，一起放。放回去以后，接着说话的 Agent 知道哪些文件放回去了。
+- 事情开始之前就在的文件，绝不会因为放回去被删掉。同一个文件夹里另一段对话还在改东西时，先不让放。
+- 改之前的样子存在数据文件夹的 `back` 里，只有你读得到。每段对话留最近 10 件事，删掉对话就一起删。
+
+放不回去的：超过 20 MB 的文件、`.gitignore` 挡住的、工作区外面的、命令做的别的事（比如装了包、推了代码、动了数据库）。
+删掉的文件回来时是普通权限（能执行的还能执行）。项目用 `.gitattributes` 统一换行时，用命令改过的 CRLF 文件可能变成 LF。
+
+## 额度用完
+
+- **换人接着做**：带过去你的原话、做到哪了、已经改了什么，交接条点开看得到。
+- **等到恢复自动继续**：到点过一分钟自己接着做，左侧写着几点。moyyi 要开着；退出了，下次打开时再接上，退出前会提醒你。
+  电脑睡着了，醒来再接。恢复的时间是两家自己报的，没报就只有“重试”。
+- 另一个也没额度、没登录，就不会出现换人的按钮。
+- 还剩多少写在选谁的菜单和“设置”里，是做事时两家顺带报的，不会专门去问；超过三小时没做事就不写了。
+
+## 插件
+
+左侧点“插件”，再点“添加插件”，说一句想要的，moyyi 让 Agent 写一个小文件（`index.mjs`），写完先试，没通过让它再改两次。通过了你打开才生效。
+这一页看得到每个插件什么时候动、上不上网、存了什么、谁写的，能修改、停用、删除。
+
+- 能插在这些地方：改文件前、跑命令前（能拦下，也能先停下来问你）、一轮做完后、每分钟看一次（到点做事、提醒你）。
+- 还能带自己的一页（`page.html`），打开后出现在左侧，下面最多放 8 行它自己的入口。那一页关在笼子里：不能上网，碰不到 moyyi 和你的对话，只能问它自己的插件要东西。里面的链接要你点了才在浏览器里开。
+- 还能给 Agent 几样工具（`tools`），你在对话里说一句，它就能用上。要先问你的，moyyi 会出一张卡片；仅可查看时只给只看不改的；完全权限时不问。回复下面有个小块，点一下就到它动过的地方。
+- 换不了模型，也改不了 moyyi 别处的界面。做不了的，Agent 会直接说。
+- “内置”是跟着 moyyi 一起来的，点“安装插件”才有。你没改过的，moyyi 更新时跟着换，新的试不过就留着旧的；你改过的不动。
+- moyyi 不带插件市场。想要的话，市场也是一个插件。
+- 每个插件单独一个进程。只能写自己的文件夹，不能启动别的程序，默认不能上网。
+  要上网的会标出来，而且只读得到你的工作区和它自己的文件夹。
+- 以后再改，改的是草稿，试过了点“换上”才换，之前一直用旧的。
+- 开着的插件出错或者太久没回话，不会悄悄放过：那一步先停下来问你。
+- 放在 `~/Library/Application Support/moyyi-app/plugins`，谁更新都碰不到。删掉的进废纸篓，连同它存的东西。
+
+### 现成的：应用
+
+清单和收藏夹放在一处，照 Codex 做的 Mira 原型里的“应用”页来的。
+
+- 清单一条一条打勾，能一次贴好几行；收藏夹放链接、图片和想法，图片粘贴或者拖进来。
+- 图钉放到左侧，最多 8 个。
+- 在对话里说“把这个链接收进灵感库”，Agent 就加进去，不用你点头；附的图也收得进去。它要删里面的东西，先问你。
+- 东西都在插件自己的文件夹里，文字在 `data/.state.json`，图片在 `data/pics`。删掉插件就一起进废纸篓。
+
+## 先试再换
+
+- moyyi 留一份自己在用的 `claude` 和 `codex`。它们自己更新了，moyyi 还用原来那份。
+- 打开时、切回来时（最多十分钟一次）看电脑上有没有更新的。有就在临时文件夹里试一遍：改文件、新建、删东西该先问、接着上次聊、插件照样收得到，它给 Agent 的工具也叫得到。
+  用的是假模型，不花额度，不碰你的登录、对话和文件。试的几秒里会开一个只有这台电脑连得到的临时端口。
+- 合得上，“设置”里出现“换到新版”，你点了才换；换完能退回上一版。合不上就写明哪里不行、是哪个插件，留在现在的版本。
+- 现在的版本里本来就坏的插件，不算在新版头上。
+- moyyi 不下载更新，只认你电脑上已经装好的。卸掉了，留的那份也不再用。
+- 占地方：刚留的时候不占；电脑上那份更新以后，留着的旧版一个约 300 MB。只留在用的、上一个、等着换的。
+
+## 权限
+
+- **仅可查看**：改文件和跑命令的工具整个拿掉，也不连 MCP。
+- **工作区内修改**：在文件夹里改文件不问；出了文件夹、没见过的命令、删东西（`rm`、`git clean` 等）先问。
+  试过 24 种删法（`rm`、`xargs rm`、`bash -c`、`node -e`、`git clean`、`mv` 走等），都会先问。
+  认得出是删除的，卡片写“想删除文件”；藏在脚本文件里的认不出，写“想运行一条命令”。
+  用命令覆盖工作区里的文件（`cp`、`echo >`）跟改文件一样，不问，但会列进改动。
+- **完全权限**：都不问。插件要先问你的，照样问。
+
+每段对话记着自己的权限，换了只管这一段。新对话从“设置”里选的那个开始。
+
+**这段对话里不再问**：问你的时候，有些命令多一个选项，点了以后这一类在这段对话里就不再问，比如 `npm test`。只有认得出、做的事说得清的才有：
+跑测试、构建、检查格式、在工作区里跑脚本、`git add`、`git commit`、`mkdir` 这些。删东西、出文件夹、发布和部署、从网上拿代码来跑的，每次都问。
+点过哪些，在权限菜单里看得到，点一下就收回。只在这段对话里算数，换一段从头来。
+它跑的还是你项目里的脚本：`npm test` 写的是什么，它就跑什么。
+
+Codex 自己的“工作区内修改”删文件不问，所以 moyyi 让它每条命令都先问，再由 `core/safe.js` 替你放行只看不改的那些。
+结果是 Codex 会比 Claude Code 多问一些，比如 `cp`、`npm test`；真做一件小事，它问了 9 次。同一类的点一次“不再问”就好。
+你点了允许，命令也还在 Codex 的沙箱里：写不到文件夹外面，不能联网，不能开本机端口。它要出沙箱，会带着理由另外再问你一次。
+你在 Codex 里存过的“以后都允许”，在这里照样会问。外接工具（MCP）每次先问，仅可查看时整个关掉。
+
+## 只走会员额度
+
+- 会员额度用完，开始要另外扣费时（Claude Code 的额外用量、Codex 的点数），moyyi 马上停下来告诉你。
+  这个消息是跟着回答一起来的，所以刚好跨过去的那一次请求可能已经算进去了。想完全不扣，要在两家的账号里关掉额外付费。
+- Codex 用密钥登录就是按量计费，moyyi 不用它，会请你换成会员登录。
+
+正在做的时候不能换权限和模型，界面上显示的就是这一轮真正在用的。
+
+## 改动怎么来的
+
+每轮开始和结束各记一次文件夹的样子，用系统的 git 比（`core/snap.js`），所以命令改的、删的、改名的都算。
+记录放 moyyi 自己的数据文件夹，不碰项目里的 `.git`，退出就清掉；万一崩了，下次启动时清。被 `.gitignore` 挡住的文件只记编辑工具改的。
+没提交的新文件超过 8000 个或 100 MB 就不比，界面会说明。
+
+## 空间
+
+各段对话做出来的图片、网页、文档、影音，自动收在左边的“空间”里。只是一份目录，文件还在原来的文件夹，不另存一份。
+
+- 只收 Agent 新做的。你本来就有的文件，改了也不收；代码、配置、打包结果、插件对话里的不收。
+- Codex 自己画的图存在它自己的文件夹里，也收，又拷进工作区的，只收工作区那张。
+- 放回去的、删掉的，跟着消失。对话删了，东西还留着。“从空间移除”只是不显示，不动文件。
+- 缩略图用系统自带的 `sips` 和 `qlmanage` 画，不联网，不跑脚本，一张最多等 8 秒。存在数据文件夹的 `looks` 里，30 天没看就清掉。
+- 网页只看得到开头一屏，PDF 和办公文档只看得到第一页，完整的点“打开”。
+- 工作区改名、换文件夹，空间跟着换。换过去以后没有一起搬走的文件，就不再显示。
+
+## 找对话、快捷键、通知
+
+- `⌘K` 搜索：对话的标题、说过的话、改过的文件名，空间里的东西，还有新建对话、打开某一项设置这类操作。左侧每个工作区先露出最近几段，更早的收在“展开其余几项”里。
+- `⌘N` 新对话，`⌘1` 到 `⌘9` 左侧看到的第几段，`⌘B` 侧边栏，`⌥⌘B` 改动，`⌘.` 停止，`⌘O` 添加工作区，`⌘,` 设置。
+- 没发出去的话和上次开着的对话都记着，下次打开还在。
+- moyyi 不在前面时，做完了或者要你点头，会弹系统通知，点一下就到那段对话。第一次系统会问你同不同意；不同意就只跳一下 Dock。
+
+## 看结果、写意见
+
+- 改了网页、图片或 Markdown，回复下面直接显示样子，可以切换修改前和修改后。右侧“预览”能看电脑和手机两种宽度。
+- 预览不联网，也不运行脚本。靠脚本才画得出来的页面会说明，点“打开”在浏览器里看。
+- 在预览里点一个元素，或者在“改动”里点行号旁的加号，写下意见。意见先放在输入框里，跟着下一条消息一起发给 Agent，带着文件、行号或选择器。
+- “过程”按先后列出每个 Agent 做了哪些步骤、各用多久，可以拷贝。
+- 等待批准、接力进度、额度用完、确认改动，都在输入框上方同一处。命令会连到哪里、会不会删除或发布，写在卡片上；认不全，以命令原文为准。
+- 新对话页列出待处理和运行中的对话。
+
+## 设置
+
+- 通用：主题、对话的文字大小、新对话的默认权限、用回车还是 ⌘ 回车发送。
+- Agent：登录、剩余额度、模型、版本。额度用完时可以询问你、由另一个 Agent 继续，或等恢复后继续。
+- 通知：分别开关需要处理、运行失败、插件提醒，以及声音和 Dock 角标。
+- 数据：各占多少空间。清除“修改前的副本”以后，之前的改动不能再撤销，也看不到修改前；正在运行的对话不受影响。
+
+## 图片和文件
+
+图片可以贴也可以拖，太大的先缩小，发出去以后点一下看大图。别的文件只把位置告诉 Agent，它自己去读；在工作区外面的会先问你。
+
+## 语言和笔记
+
+你用华文说话，就用 Claude Code 自己的语言设置让它用华文答（`core/claude.js` 的 `settings`），只管这一轮，不改你的全局设置。
+Claude Code 记到自己记忆文件夹里的笔记，过程里写“记了笔记”，不算进改动。
+
+## 知道的缺口
+
+- 跑命令的那几秒里你自己改的文件，会跟命令改的混在一起，归在“跑命令期间变的”。
+- 试新版用的是假模型，试不出真模型那边的变化，比如新版答得好不好、额度怎么算。
+- 插件拦的是编辑工具和命令。一条命令里到底会改哪些文件，它看不全。
+- 工作区里套着别的 git 项目时，里面的改动比不出来。
+- 对话、图片和设置在 `~/Library/Application Support/moyyi-app`，删掉这个文件夹就全清了。写不进去时（比如磁盘满了）会告诉你，过几秒自己再写，别的对话照常做。
+- 空间看不到跑命令做出来、又写在 `.gitignore` 里的文件。

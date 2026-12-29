@@ -1,0 +1,175 @@
+<title>应用</title>
+<style>
+/* 字体、按钮、输入框的样子 moyyi 都带好了，这里只写自己多出来的 */
+svg{flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.q,.q:hover{min-width:0;min-height:0;padding:0;border-radius:8px;background:none;box-shadow:none;font-size:inherit;font-weight:400;text-align:left}
+.ib{flex:none;display:grid;place-items:center;width:32px;min-height:32px;padding:0;border-radius:8px;box-shadow:none;color:var(--sf)}.ib:hover,.ib[aria-expanded=true]{background:var(--hv);color:var(--tx)}.ib.on{color:var(--tx)}.ib.on path{fill:currentColor}
+.er{position:sticky;top:12px;z-index:4;display:block;width:100%;margin:0 0 14px;padding:9px 14px;border-radius:10px;background:var(--pop,var(--up));box-shadow:0 0 0 1px var(--ed);color:var(--wt);font-size:14px;font-weight:400;text-align:left}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px}.top p{flex:1 1 220px;margin:0;font-size:14px;color:var(--sf)}.top h1{margin:0}.top>small{flex:1;padding-top:4px;white-space:nowrap}.top .ib{margin-left:auto}
+h3{margin:34px 0 8px;font-size:13px;font-weight:500;color:var(--sf)}
+/* 一行一个应用 */
+.row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--ln)}.row:last-child{border-bottom:1px solid var(--ln)}
+.go,.go:hover{flex:1;display:flex;align-items:center;gap:14px;min-height:66px}.go b,.go small{display:block}.go b{font-weight:500}.go>span{flex:1;min-width:0}.go>svg{color:var(--sf)}
+.ti{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--hv);color:var(--sf)}.go:hover .ti{background:var(--sl,var(--hv));color:var(--tx)}
+/* 一个应用里面 */
+.bk,.bk:hover{display:inline-flex;align-items:center;gap:3px;margin:0 0 10px -4px;font-size:14px;color:var(--sf)}.bk:hover{color:var(--tx)}
+.ad{display:flex;margin:0 0 6px}.ad input{flex:1;min-height:42px;padding-left:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 12px}.bar input{flex:0 1 220px;min-width:120px;min-height:32px;margin-left:auto;font-size:14px}.ch{min-height:30px;padding:0 10px;border-radius:8px;box-shadow:none;font-size:13px;font-weight:400;color:var(--sf)}.ch.on{background:var(--sl,var(--hv));color:var(--tx);font-weight:600}
+.it{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}.it:first-child{border-top:0}.it .q{flex:1}.it b{display:block;font-weight:400}.it small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}.it.ok b{color:var(--sf);text-decoration:line-through;text-decoration-color:var(--ed)}
+.tk,.tk:hover{flex:none;display:grid;place-items:center;width:20px;min-height:20px;margin-top:2px;padding:0;border-radius:6px;background:none;box-shadow:inset 0 0 0 1.500px var(--ed);color:transparent}.tk:hover{color:var(--sf)}.ok .tk{background:var(--sl,var(--hv));box-shadow:none;color:var(--sf)}
+.it .ib,.it .ln{margin:-3px 0}.ln{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--sf)}.ln:hover{background:var(--hv);color:var(--tx);text-decoration:none}
+.gd{display:grid;grid-template-columns:repeat(auto-fill,minmax(206px,1fr));gap:12px}
+.cd{position:relative;display:flex;flex-direction:column;min-height:150px;overflow:hidden;border-radius:12px;background:var(--hv)}.cd:hover{background:var(--sl,var(--hv))}.cd>.q{flex:1;display:flex;flex-direction:column;border-radius:0}.cd>.q:focus-visible{outline-offset:-2px}
+.cd .im{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:var(--hv)}.cd .tx{padding:12px 14px 4px}.cd b,.cd .tx small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical}.cd b{-webkit-line-clamp:3;font-size:14px;font-weight:500;line-height:1.45}.cd .tx small{-webkit-line-clamp:4;margin-top:3px;line-height:1.5}.cd .im~.tx b{-webkit-line-clamp:2}.cd .im~.tx small{-webkit-line-clamp:1}
+.ft{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 6px 6px 14px;font-size:13px;color:var(--sf)}.ft a,.ft .tg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sf)}.ft a:hover,.ft .tg:hover{color:var(--tx)}.ft .tg{flex:none;max-width:50%;font-size:13px}.ft .ib{width:28px;min-height:28px;margin-left:auto}.cd .ib:not(.on){opacity:0}.cd:hover .ib,.cd .ib:focus-visible{opacity:1}
+.no{padding:52px 20px;text-align:center;color:var(--sf);font-size:14px}.no b{display:block;margin-bottom:3px;font-size:15px;font-weight:500;color:var(--tx)}.no button{margin-top:14px;color:var(--tx)}
+/* 点开的菜单 */
+.pw{position:relative;margin-left:auto}.po{position:absolute;top:38px;right:0;z-index:3;width:200px;padding:6px;border-radius:14px;background:var(--pop,var(--up));box-shadow:0 0 0 1px var(--ed),var(--sh,0 18px 48px rgba(0,0,0,.3))}.mi{display:block;width:100%;min-height:36px;padding:5px 10px;border-radius:9px;box-shadow:none;font-weight:400;text-align:left}.mi.rd{color:var(--rd)}
+/* 填东西的小窗 */
+.ov{position:fixed;inset:0;z-index:5;display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px 16px;overflow:auto;background:rgba(0,0,0,.34)}.dl{width:min(460px,100%);margin:0;padding:18px;border-radius:16px;background:var(--pop,var(--up));box-shadow:0 0 0 1px var(--ed),var(--sh,0 18px 48px rgba(0,0,0,.3))}.dl h2{margin:0 0 12px;font-size:15px}
+.dl label{display:block;margin:0 0 10px}.dl label>span{display:block;margin:0 0 4px;font-size:13px;color:var(--sf)}.dl input,.dl textarea{display:block;width:100%}.dl textarea{min-height:84px;max-height:32vh;field-sizing:content;resize:none;line-height:1.55}.two{display:grid;grid-template-columns:minmax(0,1.700fr) minmax(0,1fr);gap:10px}
+.dl .ff{display:flex;align-items:center;gap:8px;margin-top:16px}.ff .sp{flex:1}.dl p.w{margin:4px 0 0;font-size:14px;color:var(--wt)}.rd{color:var(--rd)}
+.ps{position:relative;display:grid;place-items:center;width:100%;min-height:64px;margin:0 0 12px;border-radius:12px;overflow:hidden;background:var(--hv);font-size:14px;color:var(--sf);text-align:center}.ps.em{box-shadow:inset 0 0 0 1px var(--ln)}.ps.ov1{box-shadow:inset 0 0 0 2px var(--fc)}.ps img{display:block;max-width:100%;max-height:28vh;margin:0 auto;cursor:zoom-in}.ps .ib{position:absolute;top:8px;right:8px;background:var(--pop,var(--up));color:var(--tx);box-shadow:0 0 0 1px var(--ed)}
+.ks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 4px}.kd{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;font-weight:400;text-align:left}.kd svg{margin-top:2px;color:var(--sf)}.kd b,.kd small{display:block}.kd b{font-weight:500}.kd.on{background:var(--hv);box-shadow:inset 0 0 0 1.500px var(--tx)}.kd.on svg{color:var(--tx)}
+.bg{position:fixed;inset:0;z-index:6;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.8);cursor:zoom-out}.bg img{max-width:100%;max-height:calc(100vh - 48px);border-radius:8px}
+@media (max-width:759px){.cd .ib{opacity:1!important}.gd{grid-template-columns:repeat(auto-fill,minmax(164px,1fr))}.bar input{flex:1 1 100%;margin:4px 0 0}.ks{grid-template-columns:1fr}}
+</style>
+<div id="a"></div>
+<script>
+/* 画页面的两个小工具，跟 moyyi 自己用的一样：文字一律当文字放，只动不一样的地方 */
+const h = (tag, props, ...kids) => ({ tag, props: props ?? {}, kids: kids.flat(9).filter((k) => k !== null && k !== undefined && k !== false && k !== '') })
+function patch(el, kids) {
+  const keyed = new Map([...el.childNodes].filter((n) => n.key !== undefined).map((n) => [n.key, n])); let i = 0
+  for (const k of kids) {
+    const at = el.childNodes[i]; let n
+    if (typeof k !== 'object') { n = at?.nodeType === 3 ? at : document.createTextNode(''); if (n.data !== String(k)) n.data = k }
+    else {
+      const key = k.props.key; n = key !== undefined ? keyed.get(key) : at?.nodeType === 1 && at.key === undefined ? at : undefined
+      if (!n || n.tag !== k.tag) { n = k.tag === 'svg' || el.namespaceURI?.endsWith('svg') ? document.createElementNS('http://www.w3.org/2000/svg', k.tag) : document.createElement(k.tag); n.tag = k.tag; n.key = key; n.was = {} }
+      for (const p of new Set([...Object.keys(n.was), ...Object.keys(k.props)])) {
+        const v = k.props[p]; if (p === 'key' || (n.was[p] === v && p !== 'value')) continue
+        if (p.startsWith('on')) n[p] = v ?? null; else if (p === 'value') { if (n.value !== v) n.value = v } else if (v === undefined || v === false || v === null) n.removeAttribute(p); else n.setAttribute(p, v === true ? '' : v)
+      }
+      n.was = k.props; patch(n, k.kids)
+    }
+    if (el.childNodes[i] !== n) el.insertBefore(n, el.childNodes[i] ?? null); i++
+  }
+  while (el.childNodes.length > i) el.lastChild.remove()
+}
+const I = {
+  list: 'M3.500 5.200l1.100 1.100 2-2.100M9.500 5.300h5M3.500 11.700l1.100 1.100 2-2.100M9.500 11.800h5', box: 'M5 3.500h8a.8.800 0 0 1 .8.800v10.700L9 12l-4.800 3V4.300a.8.800 0 0 1 .8-.8z', pin: 'M6.300 3h5.400M7.200 3l.4 4.300-2.400 2.200v1h7.600v-1l-2.400-2.200.4-4.300M9 10.500V15', star: 'M9 2.900l1.900 3.800 4.200.6-3 3 .7 4.200L9 12.500l-3.800 2 .7-4.200-3-3 4.200-.6z',
+  plus: 'M9 3.500v11M3.500 9h11', x: 'M5 5l8 8M13 5l-8 8', back: 'M10.500 5.500L7 9l3.500 3.500', dots: 'M4.500 9h.01M9 9h.01M13.500 9h.01', check: 'M4.500 9.300l3 3 6-6.300', out: 'M7.500 4.500h-3v9h9v-3M10.500 4h3.500v3.500M14 4L8.700 9.300',
+}
+const ic = (n, w = 18) => h('svg', { width: w, height: w, viewBox: '0 0 18 18', 'aria-hidden': 'true', 'stroke-width': n === 'dots' ? 2.2 : undefined }, h('path', { d: I[n] }))
+
+const KIND = { list: '清单', box: '收藏夹' }, START = [['灵感库', 'box', '收集图片、链接和想法'], ['选稿清单', 'list', '列出候选内容，逐条确认'], ['界面参考', 'box', '收集界面截图'], ['观影清单', 'list', '记录想看的电影，看完后勾选'], ['旅行收藏夹', 'box', '目的地、照片和链接放在一起']]
+/* d 是插件给的整页内容；at 是正看着哪个应用；form 是开着的小窗 */
+const S = { d: null, at: undefined, q: '', only: '', menu: false, sure: '', form: null, big: null, err: '', add: '', over: false, pics: new Map() }
+const app = () => S.d?.apps.find((a) => a.id === S.at), $ = (id) => document.getElementById(id)
+const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
+const day = (ms) => { const n = (x) => new Date(x).setHours(0, 0, 0, 0), k = Math.round((n(Date.now()) - n(ms)) / 864e5); return k === 0 ? '今天' : k === 1 ? '昨天' : new Date(ms).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' }) }
+const num = (a) => !a.n ? '暂无内容' : a.kind === 'box' ? `${a.n} 条` : a.left ? a.left < a.n ? `${a.n} 条，剩余 ${a.left} 条` : `${a.n} 条` : `${a.n} 条已全部完成`
+
+/** 做一件事，拿回整页最新的样子。没做成就把原因写在上面，返回 false */
+async function ask(x = {}, quiet) { try { const d = await moyyi.ask({ at: S.at, ...x }); S.d = d; S.at = d.at; S.err = ''; moyyi.at?.(d.at); draw(); return true } catch (e) { if (quiet) throw e; S.err = e.message; draw(); return false } }
+function to(id) { Object.assign(S, { at: id, q: '', only: '', menu: false, sure: '', form: null, big: null, add: '' }); scrollTo(0, 0); return ask() }
+
+/* 画 */
+let queued = false
+const draw = () => { if (!queued) { queued = true; requestAnimationFrame(paint) } }
+function paint() {
+  queued = false; if (!S.d) return patch($('a'), S.err ? [h('p', { class: 'no' }, S.err)] : []); const a = app(), f = S.form
+  patch($('a'), [h('div', { key: 'p' + (a?.id ?? ''), inert: !!(f || S.big) }, S.err && !f ? h('button', { key: 'er', class: 'er', role: 'alert', title: '点击关闭', onclick: () => { S.err = ''; draw() } }, S.err) : null, a ? inside(a) : home()), f ? h('div', { key: 'f', class: 'ov', onpointerdown: (e) => { if (e.target === e.currentTarget) leave() } }, f.app ? itemForm(f) : appForm(f)) : null, S.big ? h('div', { key: 'b', class: 'bg', onclick: () => { S.big = null; draw() } }, h('img', { src: src(S.big, true) || src(S.big), alt: S.big.t })) : null].filter(Boolean))
+}
+const pin = (a) => h('button', { class: 'ib' + (a.pin ? ' on' : ''), 'aria-pressed': String(a.pin), 'aria-label': `${a.t}，${a.pin ? '从侧边栏移除' : '固定到侧边栏'}`, title: a.pin ? '从侧边栏移除' : '固定到侧边栏', onclick: () => ask({ do: 'pin', id: a.id, on: !a.pin }) }, ic('pin'))
+function home() {
+  const { apps } = S.d, more = START.filter(([t]) => !apps.some((a) => a.t === t)).slice(0, apps.length ? 3 : 5)
+  return [h('div', { class: 'top' }, h('p', null, '管理清单和收藏夹，也可以在对话中让 Agent 添加内容。'), h('button', { class: 'pr', onclick: () => create() }, '创建应用')),
+    apps.length ? h('div', null, apps.map((a) => h('div', { key: a.id, class: 'row' }, h('button', { class: 'q go', onclick: () => to(a.id) }, h('i', { class: 'ti' }, ic(a.kind)), h('span', null, h('b', null, a.t), h('small', null, `${KIND[a.kind]} · ${num(a)}`))), pin(a)))) : null,
+    more.length ? [h('h3', { key: 'h' }, '从常用场景开始'), h('div', { key: 'm' }, more.map(([t, kind, x]) => h('div', { key: t, class: 'row' }, h('button', { class: 'q go', onclick: () => ask({ do: 'make', t, kind }) }, h('i', { class: 'ti' }, ic(kind)), h('span', null, h('b', null, t), h('small', null, x)), ic('plus')))))] : null]
+}
+/** 现在该露出来的几条。清单里没做完的在前，做完的在后 */
+function shown(a) {
+  const w = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean), l = S.d.items.filter((i) => (!S.only || (S.only === 'left' ? !i.done : i[S.only])) && w.every((k) => [i.t, i.x, i.url, i.tag].join('\n').toLowerCase().includes(k)))
+  return a.kind === 'list' ? [...l.filter((i) => !i.done), ...l.filter((i) => i.done).sort((x, y) => y.done - x.done)] : l
+}
+function inside(a) {
+  const l = shown(a), box = a.kind === 'box', off = () => { S.q = S.only = ''; draw() }, mi = (t, f, c = '') => h('button', { class: 'mi' + c, onclick: f }, t), shut = (f) => () => { S.menu = false; S.sure = ''; f?.(); draw() }
+  return [h('button', { class: 'q bk', onclick: () => to() }, ic('back', 16), '全部应用'),
+    h('div', { class: 'top' }, h('h1', null, a.t), h('small', null, num(a)), h('div', { class: 'pw' }, h('button', { class: 'ib', 'aria-label': `${a.t}，更多`, title: '更多', 'aria-expanded': String(S.menu), onclick: () => { S.menu = !S.menu; S.sure = ''; draw() } }, ic('dots')), S.menu ? h('div', { class: 'po' }, mi('重命名', shut(() => create(a))), mi(a.pin ? '从侧边栏移除' : '固定到侧边栏', shut(() => ask({ do: 'pin', id: a.id, on: !a.pin }))),
+      mi(S.sure === a.id ? a.n ? `再次点击，删除应用和 ${a.n} 条内容` : '再次点击确认删除' : '删除', () => { if (S.sure !== a.id) { S.sure = a.id; return draw() } S.menu = false; ask({ do: 'drop', id: a.id }) }, ' rd')) : null), box ? h('button', { class: 'pr', onclick: () => edit(a) }, '新收藏') : null),
+    box ? null : h('form', { class: 'ad', onsubmit: (e) => { e.preventDefault(); add(a, [S.add]) } }, h('input', { id: 'add', 'aria-label': `添加到${a.t}`, autocomplete: 'off', maxlength: 150, value: S.add, placeholder: '添加内容，按回车确认', oninput: (e) => { S.add = e.target.value }, onkeydown: noIme, onpaste: (e) => { const l = e.clipboardData.getData('text/plain').split('\n').map((x) => x.replace(/^\s*(?:[-*•·]\s*(?:\[[ xX]?\]\s*)?|\d+[.、)]\s*)/, '').trim()).filter(Boolean); if (l.length > 1) { e.preventDefault(); add(a, l.slice(0, 200)) } } })),
+    a.n > 5 || S.q || S.only ? h('div', { class: 'bar' }, (box ? [['', '全部'], ['star', '加了星的']] : [['', '全部'], ['left', '未完成'], ['done', '已完成']]).map(([k, t]) => h('button', { class: 'ch' + (S.only === k ? ' on' : ''), 'aria-pressed': String(S.only === k), onclick: () => { S.only = k; draw() } }, t)), h('input', { id: 'q', type: 'search', 'aria-label': `在${a.t}中搜索`, placeholder: '搜索', value: S.q, oninput: (e) => { S.q = e.target.value; draw() } })) : null,
+    l.length ? box ? h('div', { key: 'gd', class: 'gd' }, l.map((i) => card(a, i))) : h('div', { key: 'li' }, l.map((i) => row(a, i)))
+      : h('div', { key: 'no', class: 'no' }, a.n ? [h('b', null, '没有匹配的内容'), h('button', { onclick: off }, '查看全部')] : box ? [h('b', null, '暂无内容'), '将链接或图片粘贴到此页面，或在对话中输入：', h('br'), `“把这个链接收进${a.t}”`] : [h('b', null, '暂无内容'), '在上方添加，或在对话中输入：', h('br'), `“记到${a.t}里：……”`])]
+}
+const row = (a, i) => h('div', { key: i.id, class: 'it' + (i.done ? ' ok' : '') }, h('button', { class: 'tk', 'aria-pressed': String(!!i.done), 'aria-label': `${i.t}，${i.done ? '标记为未完成' : '标记为已完成'}`, onclick: () => ask({ do: 'done', id: i.id, on: !i.done }) }, ic('check', 16)),
+  h('button', { class: 'q', onclick: () => edit(a, i) }, h('b', null, i.t), i.x || i.tag ? h('small', null, [i.tag, i.x].filter(Boolean).join(' · ')) : null), i.url ? h('a', { class: 'ln', href: i.url, title: i.url, 'aria-label': `打开 ${host(i.url)}` }, ic('out', 16)) : null)
+const card = (a, i) => h('article', { key: i.id, class: 'cd' }, h('button', { class: 'q', onclick: () => edit(a, i) }, i.pic ? src(i) ? h('img', { class: 'im', src: src(i), alt: '' }) : h('span', { class: 'im' }) : null, h('span', { class: 'tx' }, h('b', null, i.t), i.x && i.x !== i.t ? h('small', null, i.x) : null)),
+  h('div', { class: 'ft' }, i.url ? h('a', { href: i.url, title: i.url }, host(i.url)) : i.tag ? null : day(i.at), i.tag ? h('button', { class: 'q tg', title: `只看“${i.tag}”`, onclick: () => { S.q = i.tag; draw() } }, i.tag) : null, h('button', { class: 'ib' + (i.star ? ' on' : ''), 'aria-pressed': String(!!i.star), 'aria-label': `${i.t}，${i.star ? '去掉星' : '加星'}`, title: i.star ? '去掉星' : '加星', onclick: () => ask({ do: 'star', id: i.id, on: !i.star }) }, ic('star', 16))))
+
+/** 建一个，或者改名字 */
+function appForm(f) {
+  const save = async (e) => { e.preventDefault(); try { await ask(f.id ? { do: 'name', id: f.id, t: f.t } : { do: 'make', t: f.t, kind: f.kind }, true); S.form = null } catch (x) { f.err = x.message } draw() }
+  return h('form', { key: 'app', class: 'dl', role: 'dialog', 'aria-modal': 'true', 'aria-label': f.id ? '改名' : '创建应用', onsubmit: save }, h('h2', null, f.id ? '改名' : '创建应用'), h('label', null, h('span', null, '名字'), h('input', { id: 'ft', autocomplete: 'off', maxlength: 20, value: f.t, placeholder: '比如“周末去处”', oninput: (e) => { f.t = e.target.value; f.err = ''; draw() }, onkeydown: noIme })),
+    f.id ? null : h('div', { class: 'ks', role: 'group', 'aria-label': '类型' }, [['list', '逐条记录，完成后勾选'], ['box', '收集链接、图片和想法']].map(([k, x]) => h('button', { type: 'button', class: 'kd' + (f.kind === k ? ' on' : ''), 'aria-pressed': String(f.kind === k), onclick: () => { f.kind = k; draw() } }, ic(k), h('span', null, h('b', null, KIND[k]), h('small', null, x))))),
+    f.err ? h('p', { class: 'w', role: 'alert' }, f.err) : null, h('div', { class: 'ff' }, h('i', { class: 'sp' }), h('button', { type: 'button', onclick: close }, '取消'), h('button', { class: 'pr', disabled: !f.t.trim() }, f.id ? '保存' : '创建')))
+}
+/** 看一条、改一条、加一条，都是这个小窗 */
+function itemForm(f) {
+  const { v, i } = f, a = S.d.apps.find((x) => x.id === f.app), box = a?.kind === 'box', put = (k) => (e) => { v[k] = e.target.value; f.err = ''; f.dirty = true; S.sure = ''; if (!i) hold(); draw() }, img = v.pic ?? (i?.pic ? src(i, true) || src(i) || null : ''), field = (k, t, more) => h('label', null, h('span', null, t), h('input', { id: 'f' + k, autocomplete: 'off', value: v[k], oninput: put(k), onkeydown: noIme, ...more }))
+  return h('form', { key: 'item', class: 'dl', role: 'dialog', 'aria-modal': 'true', 'aria-label': i ? i.t : '添一条', onsubmit: (e) => { e.preventDefault(); save() } }, i ? null : h('h2', null, box ? `收进${a?.t}` : `添到${a?.t}`),
+    box ? h('div', { class: 'ps' + (img === '' ? ' em' : '') + (S.over ? ' ov1' : '') }, img ? [h('img', { src: img, alt: v.t, onclick: () => { if (i?.pic && v.pic === undefined) { S.big = i; draw() } } }), h('button', { type: 'button', class: 'ib', 'aria-label': '移除图片', title: '移除图片', onclick: () => { v.pic = ''; f.dirty = true; draw() } }, ic('x', 16))] : img === null ? '正在加载图片' : f.busy ? '正在读取图片' : '拖入或粘贴图片') : null,
+    field('t', '标题', { maxlength: 150, placeholder: box ? '不写就用网址或备注' : '' }), box ? h('div', { class: 'two' }, field('url', '链接', { maxlength: 2048, placeholder: 'https://', inputmode: 'url' }), field('tag', '标签', { maxlength: 32 })) : null,
+    h('label', null, h('span', null, '备注'), h('textarea', { id: 'fx', rows: 3, maxlength: 6000, value: v.x, oninput: put('x') })), box ? null : field('url', '链接', { maxlength: 2048, placeholder: 'https://', inputmode: 'url' }),
+    f.err ? h('p', { class: 'w', role: 'alert' }, f.err) : null,
+    h('div', { class: 'ff' }, i ? h('button', { type: 'button', class: 'rd', onclick: async () => { if (S.sure !== 'i' + i.id) { S.sure = 'i' + i.id; return draw() } S.sure = ''; if (await ask({ do: 'cut', id: i.id })) close() } }, S.sure === 'i' + i.id ? '再次点击确认删除' : '删除') : null, i?.url && v.url === i.url ? h('button', { type: 'button', onclick: () => moyyi.link(i.url) }, '打开链接') : null, h('i', { class: 'sp' }), h('button', { type: 'button', onclick: close }, '取消'), h('button', { class: 'pr', disabled: !!f.busy || !(v.t.trim() || v.url.trim() || v.x.trim() || img) }, '保存')))
+}
+
+/* 做 */
+const focus = (id) => requestAnimationFrame(() => requestAnimationFrame(() => $(id)?.focus()))
+const noIme = (e) => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault() } // 选字时的回车不算
+async function add(a, l) { const l1 = l.map((t) => t.trim()).filter(Boolean); if (!l1.length) return; S.add = ''; for (const t of l1.reverse()) if (!await ask({ do: 'put', app: a.id, v: { t } })) { S.add = t; break } draw(); focus('add') }
+function create(a) { S.form = { id: a?.id, t: a?.t ?? '', kind: 'box', err: '' }; draw(); focus('ft') }
+/** 打开小窗。新加的填到一半走开过，就接着上次的 */
+function edit(a, i, v = {}) { const k = `${a.id}:${i?.id ?? ''}`, old = !i && S.d.draft?.k === k ? S.d.draft.v : {}; S.form = { app: a.id, i, k, v: { t: i?.t ?? '', url: i?.url ?? '', tag: i?.tag ?? '', x: i?.x ?? '', ...old, ...v }, err: '', dirty: !!Object.keys(v).length }; S.menu = false; S.sure = ''; draw(); focus(i ? '' : 'ft') }
+let kept
+/** 正在填的先交给插件记着，走开再回来还在 */
+function hold() { const f = S.form; clearTimeout(kept); kept = setTimeout(() => { if (S.form !== f) return; const { pic, ...v } = f.v; moyyi.ask({ do: 'keep', draft: { k: f.k, v } }).then((d) => { S.d.draft = d.draft }, () => {}) }, 300) }
+async function save() { const f = S.form; if (f.busy) return; f.busy = true; try { await ask({ do: 'put', app: f.app, id: f.i?.id, v: f.v }, true); S.pics.forEach((_, k) => { if (k.startsWith(`${f.i?.id} `)) S.pics.delete(k) }); clearTimeout(kept); S.form = null } catch (e) { f.err = e.message } f.busy = false; draw() }
+/** 点了取消：填的不要了 */
+function close() { const f = S.form; clearTimeout(kept); S.form = null; S.sure = ''; if (f?.app && !f.i && S.d.draft) { delete S.d.draft; moyyi.ask({ do: 'keep' }).catch(() => {}) } draw() }
+/** 点了外面，或者按了 Esc：改过的旧东西直接存，新加的先留着 */
+function leave() { const f = S.form; if (f?.i && f.dirty) return save(); S.form = null; S.sure = ''; draw() }
+
+/** 图片一张一张拿。第一次拿的是原图，顺手做一张小的存回去，下次打开就快 */
+let line = Promise.resolve()
+function src(i, full) { const k = `${i.id} ${i.pic}${full ? ' 大' : ''}`, u = S.pics.get(k); if (u === undefined) { S.pics.set(k, ''); line = line.then(() => load(i, full, k)).catch(() => {}) } return u }
+async function load(i, full, k) {
+  let x = '', n = 0, r; do { r = await moyyi.ask({ do: 'pic', id: i.id, full: !!full, i: n++ }); x += r.head + r.b } while (r.more)
+  if (!full && !r.small && x.length > 3e5) { const s = await fit(x, 640, 4e5).catch(() => undefined); if (s && s.length < x.length) { x = s; moyyi.ask({ do: 'small', id: i.id, f: r.f, pic: s }).catch(() => {}) } } S.pics.set(k, x); draw()
+}
+/** 把图缩到 most 像素以内。能留原样就留原样，太大才换成 JPEG */
+async function fit(url, most, max) {
+  const im = new Image(); im.src = url; await im.decode(); const w = im.naturalWidth || 1200, t = im.naturalHeight || 900, k = Math.min(1, most / Math.max(w, t)); if (k === 1 && url.length < max && /^data:image\/(png|jpeg|gif|webp);/.test(url)) return url
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.round(w * k); c.height = Math.round(t * k); g.drawImage(im, 0, 0, c.width, c.height); const p = c.toDataURL('image/png'); if (p.length < max) return p
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .86)
+}
+/** 贴进来或者拖进来的：图片，或者一个网址。小窗开着就放进小窗，没开就开一个 */
+async function take(files, text) {
+  const a = app(); if (!a || (S.form && !S.form.app)) return false; const pic = [...files].find((f) => f.type.startsWith('image/')), url = /^https?:\/\/\S+$/.test(text.trim()) ? text.trim() : ''; if (a.kind !== 'box' || !(pic || (url && !S.form))) return false
+  if (!pic) { edit(a, undefined, { url }); return true } if (!S.form) edit(a, undefined, {}); const f = S.form; f.busy = true; draw()
+  try { f.v.pic = await fit(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(pic) }), 2400, 45e5); f.dirty = true; f.err = '' } catch { f.err = '无法读取这张图片，请更换后重试' } f.busy = false; draw(); return true
+}
+
+/* 听 */
+addEventListener('paste', (e) => { const files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain'), typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName ?? ''), a = app(); if (a?.kind !== 'box' || (typing && !files.some((f) => f.type.startsWith('image/')))) return; if (files.length || /^https?:\/\/\S+$/.test(text.trim())) { e.preventDefault(); take(files, text) } })
+const over = (on) => { if (S.over !== on) { S.over = on; draw() } }
+addEventListener('dragover', (e) => { e.preventDefault(); over(true) }); addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false) })
+addEventListener('drop', (e) => { e.preventDefault(); over(false); take(e.dataTransfer.files, e.dataTransfer.getData('text/uri-list').split('\n').find((x) => x && x[0] !== '#') ?? e.dataTransfer.getData('text/plain')) })
+addEventListener('pointerdown', (e) => { if (S.menu && !e.target.closest('.pw')) { S.menu = false; S.sure = ''; draw() } })
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.isComposing) return; if (S.big) S.big = null; else if (S.form) return leave(); else if (S.menu) S.menu = false; else if (S.q || S.only) S.q = S.only = ''; else return; draw() })
+moyyi.onchange = () => ask() // Agent 在对话里加了东西，这里跟着变
+moyyi.onopen = (id) => to(id)
+ask()
+</script>
