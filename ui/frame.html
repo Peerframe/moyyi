@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- 插件自己的那一页在这里面显示。跟 moyyi 隔开：上不了网，碰不到外面的页面，只能用 moyyi.ask 跟自己的 index.mjs 说话。
+     里面再套一层 data: 网址，是因为系统网页视图只有这样才肯说清楚哪里出错。 -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; frame-src data:">
+<style>html,body,iframe{display:block;width:100%;height:100%;margin:0;border:0}</style>
+</head>
+<body>
+<script type="text/plain"><!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box}html{color-scheme:var(--cs)}
+body{max-width:784px;margin:0 auto;padding:18px 24px 60px;background:var(--bg);color:var(--tx);font:15px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
+h1,h2,h3{margin:1.6em 0 .5em;font-size:17px;line-height:1.4;font-weight:600}h1{font-size:22px}h3{font-size:15px}body>:first-child{margin-top:0}p,ul,ol,table,pre,form{margin:0 0 14px}
+small{font-size:13px;color:var(--sf)}a{color:var(--fc);text-decoration:none}a:hover{text-decoration:underline}hr{margin:22px 0;border:0;border-top:1px solid var(--ln)}
+code,pre{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}code{padding:1.5px 5px;border-radius:5px;background:var(--hv)}pre{padding:11px 14px;border-radius:9px;background:var(--hv);overflow:auto}pre code{padding:0;background:none}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 16px 9px 0;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top;white-space:pre-line}th{font-size:13px;font-weight:500;color:var(--sf)}
+button,input,textarea,select{font:inherit;color:inherit;vertical-align:middle}button{min-height:34px;padding:0 15px;border:0;border-radius:10px;background:none;box-shadow:inset 0 0 0 1px var(--ed);font-size:14px;font-weight:500;cursor:pointer}button:hover{background:var(--hv)}button.pr{background:var(--pr);color:var(--pt);box-shadow:none;font-weight:600}button.pr:hover{opacity:.88}button:disabled{opacity:.45;cursor:default}
+input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),textarea,select{min-height:36px;padding:6px 12px;border:0;border-radius:10px;background:var(--hv);box-shadow:inset 0 0 0 1px var(--ln);outline:0}input:focus,textarea:focus,select:focus{box-shadow:inset 0 0 0 1px var(--ed)}::placeholder{color:var(--sf);opacity:1}:focus-visible{outline:2px solid var(--fc);outline-offset:2px}
+[hidden]{display:none!important}@media (max-width:759px){body{padding:14px 16px 40px}}
+</style><script>
+addEventListener('message', (e) => {
+  if (e.source !== top || typeof e.data?.html !== 'string') return
+  const css = document.querySelector('style').textContent, from = (vars) => {
+    const wait = new Map(), say = (m) => top.postMessage(m, '*'), paint = (v) => { for (const k in v) document.documentElement.style.setProperty(k, v[k]) }; let n = Math.floor(Math.random() * 1e12)
+    let go, late; paint(vars); window.moyyi = { onchange: null, at: (id) => say({ at: id ?? null }), link: (u) => say({ link: String(u) }), ask: (ask) => new Promise((ok, no) => { wait.set(++n, [ok, no]); say({ n, ask: ask ?? {} }) }) }
+    addEventListener('message', ({ source, data: m }) => {
+      if (source !== top || !m) return; if (m.vars) paint(m.vars); if (m.turn) moyyi.onchange?.(); if ('open' in m) { if (go) go(m.open ?? undefined); else late = m }
+      const w = m.n && wait.get(m.n); if (w) { wait.delete(m.n); if (m.bad) w[1](new Error(m.bad)); else w[0](m.v) }
+    })
+    // 页面还没准备好就点了，等它准备好再告诉它
+    Object.defineProperty(moyyi, 'onopen', { get: () => go, set: (f) => { go = f; if (f && late) { const m = late; late = undefined; f(m.open ?? undefined) } } })
+    addEventListener('error', (e) => say({ bad: String(e.message).replace(/^Uncaught /, '') })); addEventListener('unhandledrejection', (e) => say({ bad: String(e.reason?.message ?? e.reason) }))
+    addEventListener('securitypolicyviolation', (e) => say({ bad: e.effectiveDirective === 'form-action' ? '表单要用脚本接住 submit，不能直接提交' : `页面不能引用外部资源：${e.blockedURI}` }))
+    addEventListener('click', (e) => { const a = e.target.closest?.('a[href]'); if (a && !e.defaultPrevented && /^https?:/.test(a.href)) { e.preventDefault(); say({ link: a.href }) } })
+    addEventListener('keydown', (e) => { if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); say({ nth: +e.key }) } })
+    for (const t of ['dragover', 'drop']) addEventListener(t, (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() }) // 拖进来的文件不会把这一页换掉
+  }
+  const { html, vars } = e.data; document.open(); document.write('<!doctype html><meta charset="utf-8"><style>' + css + '</style><script>(' + from + ')(' + JSON.stringify(vars) + ')<' + '/script>' + html); document.close(); top.postMessage({ here: 1 }, '*')
+})
+top.postMessage({ up: 1 }, '*')
+<!/script></script>
+<script>
+const f = document.createElement('iframe'); f.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(document.querySelector('script').textContent.replace('<!/script>', '</' + 'script>')); document.body.append(f)
+</script>
+</body>
+</html>
