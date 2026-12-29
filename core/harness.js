@@ -38,7 +38,7 @@ function toError(m, max) {
 }
 
 /**
- * 让 moyyi 自己的内核干一轮活。用法和 runClaude 一样，里面走的是 moyyi-harness serve：一行一条 JSON 来回说。
+ * 让 Moyyi 自己的内核干一轮活。用法和 runClaude 一样，里面走的是 moyyi-harness serve：一行一条 JSON 来回说。
  * 它按量计费，一轮最多请求几次写在它自己的设置里。每次改文件、跑命令都会先问这里：该放行的替你放行，别的问你。
  */
 export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready, before, desk }, on) {

@@ -1,12 +1,12 @@
 {
   "name": "moyyi",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test --test-timeout=45000 --test-concurrency=2 test/*.test.js",
+    "test": "node --test --test-timeout=45000 --test-concurrency=4 test/*.test.js",
     "build": "sh mac/build.sh",
-    "start": "sh mac/build.sh && open build/moyyi.app"
+    "start": "sh mac/install.sh"
   }
 }

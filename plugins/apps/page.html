@@ -1,6 +1,6 @@
 <title>应用</title>
 <style>
-/* 字体、按钮、输入框的样子 moyyi 都带好了，这里只写自己多出来的 */
+/* 字体、按钮、输入框的样子 Moyyi 都带好了，这里只写自己多出来的 */
 svg{flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .q,.q:hover{min-width:0;min-height:0;padding:0;border-radius:8px;background:none;box-shadow:none;font-size:inherit;font-weight:400;text-align:left}
 .ib{flex:none;display:grid;place-items:center;width:32px;min-height:32px;padding:0;border-radius:8px;box-shadow:none;color:var(--sf)}.ib:hover,.ib[aria-expanded=true]{background:var(--hv);color:var(--tx)}.ib.on{color:var(--tx)}.ib.on path{fill:currentColor}
@@ -36,7 +36,20 @@ h3{margin:34px 0 8px;font-size:13px;font-weight:500;color:var(--sf)}
 </style>
 <div id="a"></div>
 <script>
-/* 画页面的两个小工具，跟 moyyi 自己用的一样：文字一律当文字放，只动不一样的地方 */
+/* 英文。中文就写在下面的代码里，按中文那句找；{} 是要填的内容。index.mjs 说的错也在这里 */
+const EN = {
+  '应用': 'Apps', '清单': 'List', '收藏夹': 'Collection', '灵感库': 'Inspiration', '收集图片、链接和想法': 'Images, links and ideas', '选稿清单': 'Shortlist', '列出候选内容，逐条确认': 'List candidates and check them off', '界面参考': 'UI references', '收集界面截图': 'Screenshots of interfaces', '观影清单': 'Watchlist', '记录想看的电影，看完后勾选': 'Films to see, checked off when watched', '旅行收藏夹': 'Travel', '目的地、照片和链接放在一起': 'Places, photos and links together',
+  '今天': 'Today', '昨天': 'Yesterday', '暂无内容': 'Nothing yet', '{} 条': '{} item{s}', '{} 条，剩余 {} 条': '{} item{s}, {1} left', '{} 条已全部完成': '{} item{s}, all done', '点击关闭': 'Click to dismiss', '{}，{}': '{}, {}', '从侧边栏移除': 'Remove from sidebar', '固定到侧边栏': 'Pin to sidebar', '管理清单和收藏夹，也可以在对话中让 Agent 添加内容。': 'Keep lists and collections here, or ask an agent in a chat to add to them.', '创建应用': 'Create app', '从常用场景开始': 'Start from an example', '全部应用': 'All apps', '{}，更多': '{}, more', '更多': 'More', '重命名': 'Rename', '再次点击，删除应用和 {} 条内容': 'Click again to delete the app and {} item{s}', '再次点击确认删除': 'Click again to delete', '删除': 'Delete',
+  '新收藏': 'Add item', '添加到{}': 'Add to {}', '添加内容，按回车确认': 'Add something, then press Return', '全部': 'All', '加了星的': 'Starred', '未完成': 'To do', '已完成': 'Done', '在{}中搜索': 'Search {}', '搜索': 'Search', '没有匹配的内容': 'No matches', '查看全部': 'Show all', '将链接或图片粘贴到此页面，或在对话中输入：': 'Paste a link or image here, or type in a chat: ', '“把这个链接收进{}”': '“Save this link to {}”', '在上方添加，或在对话中输入：': 'Add one above, or type in a chat: ', '“记到{}里：……”': '“Add to {}: …”', '标记为未完成': 'Mark as to do', '标记为已完成': 'Mark as done', '打开 {}': 'Open {}', '只看“{}”': 'Only show “{}”', '去掉星': 'Remove star', '加星': 'Star',
+  '改名': 'Rename', '名字': 'Name', '比如“周末去处”': 'For example, Weekend ideas', '类型': 'Type', '逐条记录，完成后勾选': 'One line each, checked off when done', '收集链接、图片和想法': 'Links, images and ideas', '取消': 'Cancel', '保存': 'Save', '创建': 'Create', '添一条': 'Add item', '收进{}': 'Add to {}', '添到{}': 'Add to {}', '移除图片': 'Remove image', '正在加载图片': 'Loading image', '正在读取图片': 'Reading image', '拖入或粘贴图片': 'Drop or paste an image', '标题': 'Title', '不写就用网址或备注': 'Uses the URL or note if empty', '链接': 'Link', '标签': 'Tag', '备注': 'Note', '打开链接': 'Open link', '无法读取这张图片，请更换后重试': 'Can’t read this image. Try another one',
+  '链接要以 http:// 或 https:// 开头': 'Links must start with http:// or https://', '应用不存在': 'This app doesn’t exist', '请输入名称': 'Enter a name', '已经有“{}”了，换个名字': '“{}” already exists. Use another name', '内容不存在': 'This item doesn’t exist', '请输入内容': 'Enter something', '侧边栏最多固定 {} 个，请先移除一个': 'You can pin up to {}. Remove one first', '页面与插件版本不一致，请重新启用插件': 'The page and plugin versions don’t match. Turn the plugin off and on again', '没有图': 'No image', '图片太大了，要在 20 MB 以内': 'The image is over 20 MB',
+}, en = moyyi.lang === 'en'
+const put1 = (s, x) => { let i = -1; return s.replace(/\{(s?)(\d*)\}/g, (_, p, k) => { const n = k ? +k : p ? i : ++i; return p ? String(x[n]) === '1' ? '' : 's' : x[n] }) }
+const T = (s, ...x) => { const k = typeof s === 'string' ? s : s.join('{}'); return put1(en && EN[k] || k, x) }
+/** index.mjs 说的错，认得出是哪句就换。长的先认，免得被“{}，{}”这种抢走 */
+const C = (s) => { if (en) for (const k of Object.keys(EN).filter((k) => /[\u3400-\u9fff]/.test(k)).sort((a, b) => b.length - a.length)) { const m = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\}/g, '(.*)') + '$').exec(s); if (m) return put1(EN[k], m.slice(1)) } return s }
+if (en) document.title = 'Apps'
+/* 画页面的两个小工具，跟 Moyyi 自己用的一样：文字一律当文字放，只动不一样的地方 */
 const h = (tag, props, ...kids) => ({ tag, props: props ?? {}, kids: kids.flat(9).filter((k) => k !== null && k !== undefined && k !== false && k !== '') })
 function patch(el, kids) {
   const keyed = new Map([...el.childNodes].filter((n) => n.key !== undefined).map((n) => [n.key, n])); let i = 0
@@ -62,16 +75,16 @@ const I = {
 }
 const ic = (n, w = 18) => h('svg', { width: w, height: w, viewBox: '0 0 18 18', 'aria-hidden': 'true', 'stroke-width': n === 'dots' ? 2.2 : undefined }, h('path', { d: I[n] }))
 
-const KIND = { list: '清单', box: '收藏夹' }, START = [['灵感库', 'box', '收集图片、链接和想法'], ['选稿清单', 'list', '列出候选内容，逐条确认'], ['界面参考', 'box', '收集界面截图'], ['观影清单', 'list', '记录想看的电影，看完后勾选'], ['旅行收藏夹', 'box', '目的地、照片和链接放在一起']]
+const KIND = { list: T('清单'), box: T('收藏夹') }, START = [[T('灵感库'), 'box', T('收集图片、链接和想法')], [T('选稿清单'), 'list', T('列出候选内容，逐条确认')], [T('界面参考'), 'box', T('收集界面截图')], [T('观影清单'), 'list', T('记录想看的电影，看完后勾选')], [T('旅行收藏夹'), 'box', T('目的地、照片和链接放在一起')]]
 /* d 是插件给的整页内容；at 是正看着哪个应用；form 是开着的小窗 */
 const S = { d: null, at: undefined, q: '', only: '', menu: false, sure: '', form: null, big: null, err: '', add: '', over: false, pics: new Map() }
 const app = () => S.d?.apps.find((a) => a.id === S.at), $ = (id) => document.getElementById(id)
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
-const day = (ms) => { const n = (x) => new Date(x).setHours(0, 0, 0, 0), k = Math.round((n(Date.now()) - n(ms)) / 864e5); return k === 0 ? '今天' : k === 1 ? '昨天' : new Date(ms).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' }) }
-const num = (a) => !a.n ? '暂无内容' : a.kind === 'box' ? `${a.n} 条` : a.left ? a.left < a.n ? `${a.n} 条，剩余 ${a.left} 条` : `${a.n} 条` : `${a.n} 条已全部完成`
+const day = (ms) => { const n = (x) => new Date(x).setHours(0, 0, 0, 0), k = Math.round((n(Date.now()) - n(ms)) / 864e5); return k === 0 ? T('今天') : k === 1 ? T('昨天') : new Date(ms).toLocaleDateString(en ? 'en-US' : 'zh-CN', { month: en ? 'short' : 'long', day: 'numeric' }) }
+const num = (a) => !a.n ? T('暂无内容') : a.kind === 'box' ? T`${a.n} 条` : a.left ? a.left < a.n ? T`${a.n} 条，剩余 ${a.left} 条` : T`${a.n} 条` : T`${a.n} 条已全部完成`
 
 /** 做一件事，拿回整页最新的样子。没做成就把原因写在上面，返回 false */
-async function ask(x = {}, quiet) { try { const d = await moyyi.ask({ at: S.at, ...x }); S.d = d; S.at = d.at; S.err = ''; moyyi.at?.(d.at); draw(); return true } catch (e) { if (quiet) throw e; S.err = e.message; draw(); return false } }
+async function ask(x = {}, quiet) { try { const d = await moyyi.ask({ at: S.at, ...x }); S.d = d; S.at = d.at; S.err = ''; moyyi.at?.(d.at); draw(); return true } catch (e) { if (quiet) throw e; S.err = C(e.message); draw(); return false } }
 function to(id) { Object.assign(S, { at: id, q: '', only: '', menu: false, sure: '', form: null, big: null, add: '' }); scrollTo(0, 0); return ask() }
 
 /* 画 */
@@ -79,14 +92,14 @@ let queued = false
 const draw = () => { if (!queued) { queued = true; requestAnimationFrame(paint) } }
 function paint() {
   queued = false; if (!S.d) return patch($('a'), S.err ? [h('p', { class: 'no' }, S.err)] : []); const a = app(), f = S.form
-  patch($('a'), [h('div', { key: 'p' + (a?.id ?? ''), inert: !!(f || S.big) }, S.err && !f ? h('button', { key: 'er', class: 'er', role: 'alert', title: '点击关闭', onclick: () => { S.err = ''; draw() } }, S.err) : null, a ? inside(a) : home()), f ? h('div', { key: 'f', class: 'ov', onpointerdown: (e) => { if (e.target === e.currentTarget) leave() } }, f.app ? itemForm(f) : appForm(f)) : null, S.big ? h('div', { key: 'b', class: 'bg', onclick: () => { S.big = null; draw() } }, h('img', { src: src(S.big, true) || src(S.big), alt: S.big.t })) : null].filter(Boolean))
+  patch($('a'), [h('div', { key: 'p' + (a?.id ?? ''), inert: !!(f || S.big) }, S.err && !f ? h('button', { key: 'er', class: 'er', role: 'alert', title: T('点击关闭'), onclick: () => { S.err = ''; draw() } }, S.err) : null, a ? inside(a) : home()), f ? h('div', { key: 'f', class: 'ov', onpointerdown: (e) => { if (e.target === e.currentTarget) leave() } }, f.app ? itemForm(f) : appForm(f)) : null, S.big ? h('div', { key: 'b', class: 'bg', onclick: () => { S.big = null; draw() } }, h('img', { src: src(S.big, true) || src(S.big), alt: S.big.t })) : null].filter(Boolean))
 }
-const pin = (a) => h('button', { class: 'ib' + (a.pin ? ' on' : ''), 'aria-pressed': String(a.pin), 'aria-label': `${a.t}，${a.pin ? '从侧边栏移除' : '固定到侧边栏'}`, title: a.pin ? '从侧边栏移除' : '固定到侧边栏', onclick: () => ask({ do: 'pin', id: a.id, on: !a.pin }) }, ic('pin'))
+const pin = (a) => h('button', { class: 'ib' + (a.pin ? ' on' : ''), 'aria-pressed': String(a.pin), 'aria-label': T`${a.t}，${a.pin ? T('从侧边栏移除') : T('固定到侧边栏')}`, title: a.pin ? T('从侧边栏移除') : T('固定到侧边栏'), onclick: () => ask({ do: 'pin', id: a.id, on: !a.pin }) }, ic('pin'))
 function home() {
   const { apps } = S.d, more = START.filter(([t]) => !apps.some((a) => a.t === t)).slice(0, apps.length ? 3 : 5)
-  return [h('div', { class: 'top' }, h('p', null, '管理清单和收藏夹，也可以在对话中让 Agent 添加内容。'), h('button', { class: 'pr', onclick: () => create() }, '创建应用')),
+  return [h('div', { class: 'top' }, h('p', null, T('管理清单和收藏夹，也可以在对话中让 Agent 添加内容。')), h('button', { class: 'pr', onclick: () => create() }, T('创建应用'))),
     apps.length ? h('div', null, apps.map((a) => h('div', { key: a.id, class: 'row' }, h('button', { class: 'q go', onclick: () => to(a.id) }, h('i', { class: 'ti' }, ic(a.kind)), h('span', null, h('b', null, a.t), h('small', null, `${KIND[a.kind]} · ${num(a)}`))), pin(a)))) : null,
-    more.length ? [h('h3', { key: 'h' }, '从常用场景开始'), h('div', { key: 'm' }, more.map(([t, kind, x]) => h('div', { key: t, class: 'row' }, h('button', { class: 'q go', onclick: () => ask({ do: 'make', t, kind }) }, h('i', { class: 'ti' }, ic(kind)), h('span', null, h('b', null, t), h('small', null, x)), ic('plus')))))] : null]
+    more.length ? [h('h3', { key: 'h' }, T('从常用场景开始')), h('div', { key: 'm' }, more.map(([t, kind, x]) => h('div', { key: t, class: 'row' }, h('button', { class: 'q go', onclick: () => ask({ do: 'make', t, kind }) }, h('i', { class: 'ti' }, ic(kind)), h('span', null, h('b', null, t), h('small', null, x)), ic('plus')))))] : null]
 }
 /** 现在该露出来的几条。清单里没做完的在前，做完的在后 */
 function shown(a) {
@@ -95,35 +108,35 @@ function shown(a) {
 }
 function inside(a) {
   const l = shown(a), box = a.kind === 'box', off = () => { S.q = S.only = ''; draw() }, mi = (t, f, c = '') => h('button', { class: 'mi' + c, onclick: f }, t), shut = (f) => () => { S.menu = false; S.sure = ''; f?.(); draw() }
-  return [h('button', { class: 'q bk', onclick: () => to() }, ic('back', 16), '全部应用'),
-    h('div', { class: 'top' }, h('h1', null, a.t), h('small', null, num(a)), h('div', { class: 'pw' }, h('button', { class: 'ib', 'aria-label': `${a.t}，更多`, title: '更多', 'aria-expanded': String(S.menu), onclick: () => { S.menu = !S.menu; S.sure = ''; draw() } }, ic('dots')), S.menu ? h('div', { class: 'po' }, mi('重命名', shut(() => create(a))), mi(a.pin ? '从侧边栏移除' : '固定到侧边栏', shut(() => ask({ do: 'pin', id: a.id, on: !a.pin }))),
-      mi(S.sure === a.id ? a.n ? `再次点击，删除应用和 ${a.n} 条内容` : '再次点击确认删除' : '删除', () => { if (S.sure !== a.id) { S.sure = a.id; return draw() } S.menu = false; ask({ do: 'drop', id: a.id }) }, ' rd')) : null), box ? h('button', { class: 'pr', onclick: () => edit(a) }, '新收藏') : null),
-    box ? null : h('form', { class: 'ad', onsubmit: (e) => { e.preventDefault(); add(a, [S.add]) } }, h('input', { id: 'add', 'aria-label': `添加到${a.t}`, autocomplete: 'off', maxlength: 150, value: S.add, placeholder: '添加内容，按回车确认', oninput: (e) => { S.add = e.target.value }, onkeydown: noIme, onpaste: (e) => { const l = e.clipboardData.getData('text/plain').split('\n').map((x) => x.replace(/^\s*(?:[-*•·]\s*(?:\[[ xX]?\]\s*)?|\d+[.、)]\s*)/, '').trim()).filter(Boolean); if (l.length > 1) { e.preventDefault(); add(a, l.slice(0, 200)) } } })),
-    a.n > 5 || S.q || S.only ? h('div', { class: 'bar' }, (box ? [['', '全部'], ['star', '加了星的']] : [['', '全部'], ['left', '未完成'], ['done', '已完成']]).map(([k, t]) => h('button', { class: 'ch' + (S.only === k ? ' on' : ''), 'aria-pressed': String(S.only === k), onclick: () => { S.only = k; draw() } }, t)), h('input', { id: 'q', type: 'search', 'aria-label': `在${a.t}中搜索`, placeholder: '搜索', value: S.q, oninput: (e) => { S.q = e.target.value; draw() } })) : null,
+  return [h('button', { class: 'q bk', onclick: () => to() }, ic('back', 16), T('全部应用')),
+    h('div', { class: 'top' }, h('h1', null, a.t), h('small', null, num(a)), h('div', { class: 'pw' }, h('button', { class: 'ib', 'aria-label': T`${a.t}，更多`, title: T('更多'), 'aria-expanded': String(S.menu), onclick: () => { S.menu = !S.menu; S.sure = ''; draw() } }, ic('dots')), S.menu ? h('div', { class: 'po' }, mi(T('重命名'), shut(() => create(a))), mi(a.pin ? T('从侧边栏移除') : T('固定到侧边栏'), shut(() => ask({ do: 'pin', id: a.id, on: !a.pin }))),
+      mi(S.sure === a.id ? a.n ? T`再次点击，删除应用和 ${a.n} 条内容` : T('再次点击确认删除') : T('删除'), () => { if (S.sure !== a.id) { S.sure = a.id; return draw() } S.menu = false; ask({ do: 'drop', id: a.id }) }, ' rd')) : null), box ? h('button', { class: 'pr', onclick: () => edit(a) }, T('新收藏')) : null),
+    box ? null : h('form', { class: 'ad', onsubmit: (e) => { e.preventDefault(); add(a, [S.add]) } }, h('input', { id: 'add', 'aria-label': T`添加到${a.t}`, autocomplete: 'off', maxlength: 150, value: S.add, placeholder: T('添加内容，按回车确认'), oninput: (e) => { S.add = e.target.value }, onkeydown: noIme, onpaste: (e) => { const l = e.clipboardData.getData('text/plain').split('\n').map((x) => x.replace(/^\s*(?:[-*•·]\s*(?:\[[ xX]?\]\s*)?|\d+[.、)]\s*)/, '').trim()).filter(Boolean); if (l.length > 1) { e.preventDefault(); add(a, l.slice(0, 200)) } } })),
+    a.n > 5 || S.q || S.only ? h('div', { class: 'bar' }, (box ? [['', T('全部')], ['star', T('加了星的')]] : [['', T('全部')], ['left', T('未完成')], ['done', T('已完成')]]).map(([k, t]) => h('button', { class: 'ch' + (S.only === k ? ' on' : ''), 'aria-pressed': String(S.only === k), onclick: () => { S.only = k; draw() } }, t)), h('input', { id: 'q', type: 'search', 'aria-label': T`在${a.t}中搜索`, placeholder: T('搜索'), value: S.q, oninput: (e) => { S.q = e.target.value; draw() } })) : null,
     l.length ? box ? h('div', { key: 'gd', class: 'gd' }, l.map((i) => card(a, i))) : h('div', { key: 'li' }, l.map((i) => row(a, i)))
-      : h('div', { key: 'no', class: 'no' }, a.n ? [h('b', null, '没有匹配的内容'), h('button', { onclick: off }, '查看全部')] : box ? [h('b', null, '暂无内容'), '将链接或图片粘贴到此页面，或在对话中输入：', h('br'), `“把这个链接收进${a.t}”`] : [h('b', null, '暂无内容'), '在上方添加，或在对话中输入：', h('br'), `“记到${a.t}里：……”`])]
+      : h('div', { key: 'no', class: 'no' }, a.n ? [h('b', null, T('没有匹配的内容')), h('button', { onclick: off }, T('查看全部'))] : box ? [h('b', null, T('暂无内容')), T('将链接或图片粘贴到此页面，或在对话中输入：'), h('br'), T`“把这个链接收进${a.t}”`] : [h('b', null, T('暂无内容')), T('在上方添加，或在对话中输入：'), h('br'), T`“记到${a.t}里：……”`])]
 }
-const row = (a, i) => h('div', { key: i.id, class: 'it' + (i.done ? ' ok' : '') }, h('button', { class: 'tk', 'aria-pressed': String(!!i.done), 'aria-label': `${i.t}，${i.done ? '标记为未完成' : '标记为已完成'}`, onclick: () => ask({ do: 'done', id: i.id, on: !i.done }) }, ic('check', 16)),
-  h('button', { class: 'q', onclick: () => edit(a, i) }, h('b', null, i.t), i.x || i.tag ? h('small', null, [i.tag, i.x].filter(Boolean).join(' · ')) : null), i.url ? h('a', { class: 'ln', href: i.url, title: i.url, 'aria-label': `打开 ${host(i.url)}` }, ic('out', 16)) : null)
+const row = (a, i) => h('div', { key: i.id, class: 'it' + (i.done ? ' ok' : '') }, h('button', { class: 'tk', 'aria-pressed': String(!!i.done), 'aria-label': T`${i.t}，${i.done ? T('标记为未完成') : T('标记为已完成')}`, onclick: () => ask({ do: 'done', id: i.id, on: !i.done }) }, ic('check', 16)),
+  h('button', { class: 'q', onclick: () => edit(a, i) }, h('b', null, i.t), i.x || i.tag ? h('small', null, [i.tag, i.x].filter(Boolean).join(' · ')) : null), i.url ? h('a', { class: 'ln', href: i.url, title: i.url, 'aria-label': T`打开 ${host(i.url)}` }, ic('out', 16)) : null)
 const card = (a, i) => h('article', { key: i.id, class: 'cd' }, h('button', { class: 'q', onclick: () => edit(a, i) }, i.pic ? src(i) ? h('img', { class: 'im', src: src(i), alt: '' }) : h('span', { class: 'im' }) : null, h('span', { class: 'tx' }, h('b', null, i.t), i.x && i.x !== i.t ? h('small', null, i.x) : null)),
-  h('div', { class: 'ft' }, i.url ? h('a', { href: i.url, title: i.url }, host(i.url)) : i.tag ? null : day(i.at), i.tag ? h('button', { class: 'q tg', title: `只看“${i.tag}”`, onclick: () => { S.q = i.tag; draw() } }, i.tag) : null, h('button', { class: 'ib' + (i.star ? ' on' : ''), 'aria-pressed': String(!!i.star), 'aria-label': `${i.t}，${i.star ? '去掉星' : '加星'}`, title: i.star ? '去掉星' : '加星', onclick: () => ask({ do: 'star', id: i.id, on: !i.star }) }, ic('star', 16))))
+  h('div', { class: 'ft' }, i.url ? h('a', { href: i.url, title: i.url }, host(i.url)) : i.tag ? null : day(i.at), i.tag ? h('button', { class: 'q tg', title: T`只看“${i.tag}”`, onclick: () => { S.q = i.tag; draw() } }, i.tag) : null, h('button', { class: 'ib' + (i.star ? ' on' : ''), 'aria-pressed': String(!!i.star), 'aria-label': T`${i.t}，${i.star ? T('去掉星') : T('加星')}`, title: i.star ? T('去掉星') : T('加星'), onclick: () => ask({ do: 'star', id: i.id, on: !i.star }) }, ic('star', 16))))
 
 /** 建一个，或者改名字 */
 function appForm(f) {
-  const save = async (e) => { e.preventDefault(); try { await ask(f.id ? { do: 'name', id: f.id, t: f.t } : { do: 'make', t: f.t, kind: f.kind }, true); S.form = null } catch (x) { f.err = x.message } draw() }
-  return h('form', { key: 'app', class: 'dl', role: 'dialog', 'aria-modal': 'true', 'aria-label': f.id ? '改名' : '创建应用', onsubmit: save }, h('h2', null, f.id ? '改名' : '创建应用'), h('label', null, h('span', null, '名字'), h('input', { id: 'ft', autocomplete: 'off', maxlength: 20, value: f.t, placeholder: '比如“周末去处”', oninput: (e) => { f.t = e.target.value; f.err = ''; draw() }, onkeydown: noIme })),
-    f.id ? null : h('div', { class: 'ks', role: 'group', 'aria-label': '类型' }, [['list', '逐条记录，完成后勾选'], ['box', '收集链接、图片和想法']].map(([k, x]) => h('button', { type: 'button', class: 'kd' + (f.kind === k ? ' on' : ''), 'aria-pressed': String(f.kind === k), onclick: () => { f.kind = k; draw() } }, ic(k), h('span', null, h('b', null, KIND[k]), h('small', null, x))))),
-    f.err ? h('p', { class: 'w', role: 'alert' }, f.err) : null, h('div', { class: 'ff' }, h('i', { class: 'sp' }), h('button', { type: 'button', onclick: close }, '取消'), h('button', { class: 'pr', disabled: !f.t.trim() }, f.id ? '保存' : '创建')))
+  const save = async (e) => { e.preventDefault(); try { await ask(f.id ? { do: 'name', id: f.id, t: f.t } : { do: 'make', t: f.t, kind: f.kind }, true); S.form = null } catch (x) { f.err = C(x.message) } draw() }
+  return h('form', { key: 'app', class: 'dl', role: 'dialog', 'aria-modal': 'true', 'aria-label': f.id ? T('改名') : T('创建应用'), onsubmit: save }, h('h2', null, f.id ? T('改名') : T('创建应用')), h('label', null, h('span', null, T('名字')), h('input', { id: 'ft', autocomplete: 'off', maxlength: 20, value: f.t, placeholder: T('比如“周末去处”'), oninput: (e) => { f.t = e.target.value; f.err = ''; draw() }, onkeydown: noIme })),
+    f.id ? null : h('div', { class: 'ks', role: 'group', 'aria-label': T('类型') }, [['list', T('逐条记录，完成后勾选')], ['box', T('收集链接、图片和想法')]].map(([k, x]) => h('button', { type: 'button', class: 'kd' + (f.kind === k ? ' on' : ''), 'aria-pressed': String(f.kind === k), onclick: () => { f.kind = k; draw() } }, ic(k), h('span', null, h('b', null, KIND[k]), h('small', null, x))))),
+    f.err ? h('p', { class: 'w', role: 'alert' }, f.err) : null, h('div', { class: 'ff' }, h('i', { class: 'sp' }), h('button', { type: 'button', onclick: close }, T('取消')), h('button', { class: 'pr', disabled: !f.t.trim() }, f.id ? T('保存') : T('创建'))))
 }
 /** 看一条、改一条、加一条，都是这个小窗 */
 function itemForm(f) {
   const { v, i } = f, a = S.d.apps.find((x) => x.id === f.app), box = a?.kind === 'box', put = (k) => (e) => { v[k] = e.target.value; f.err = ''; f.dirty = true; S.sure = ''; if (!i) hold(); draw() }, img = v.pic ?? (i?.pic ? src(i, true) || src(i) || null : ''), field = (k, t, more) => h('label', null, h('span', null, t), h('input', { id: 'f' + k, autocomplete: 'off', value: v[k], oninput: put(k), onkeydown: noIme, ...more }))
-  return h('form', { key: 'item', class: 'dl', role: 'dialog', 'aria-modal': 'true', 'aria-label': i ? i.t : '添一条', onsubmit: (e) => { e.preventDefault(); save() } }, i ? null : h('h2', null, box ? `收进${a?.t}` : `添到${a?.t}`),
-    box ? h('div', { class: 'ps' + (img === '' ? ' em' : '') + (S.over ? ' ov1' : '') }, img ? [h('img', { src: img, alt: v.t, onclick: () => { if (i?.pic && v.pic === undefined) { S.big = i; draw() } } }), h('button', { type: 'button', class: 'ib', 'aria-label': '移除图片', title: '移除图片', onclick: () => { v.pic = ''; f.dirty = true; draw() } }, ic('x', 16))] : img === null ? '正在加载图片' : f.busy ? '正在读取图片' : '拖入或粘贴图片') : null,
-    field('t', '标题', { maxlength: 150, placeholder: box ? '不写就用网址或备注' : '' }), box ? h('div', { class: 'two' }, field('url', '链接', { maxlength: 2048, placeholder: 'https://', inputmode: 'url' }), field('tag', '标签', { maxlength: 32 })) : null,
-    h('label', null, h('span', null, '备注'), h('textarea', { id: 'fx', rows: 3, maxlength: 6000, value: v.x, oninput: put('x') })), box ? null : field('url', '链接', { maxlength: 2048, placeholder: 'https://', inputmode: 'url' }),
+  return h('form', { key: 'item', class: 'dl', role: 'dialog', 'aria-modal': 'true', 'aria-label': i ? i.t : T('添一条'), onsubmit: (e) => { e.preventDefault(); save() } }, i ? null : h('h2', null, box ? T`收进${a?.t}` : T`添到${a?.t}`),
+    box ? h('div', { class: 'ps' + (img === '' ? ' em' : '') + (S.over ? ' ov1' : '') }, img ? [h('img', { src: img, alt: v.t, onclick: () => { if (i?.pic && v.pic === undefined) { S.big = i; draw() } } }), h('button', { type: 'button', class: 'ib', 'aria-label': T('移除图片'), title: T('移除图片'), onclick: () => { v.pic = ''; f.dirty = true; draw() } }, ic('x', 16))] : img === null ? T('正在加载图片') : f.busy ? T('正在读取图片') : T('拖入或粘贴图片')) : null,
+    field('t', T('标题'), { maxlength: 150, placeholder: box ? T('不写就用网址或备注') : '' }), box ? h('div', { class: 'two' }, field('url', T('链接'), { maxlength: 2048, placeholder: 'https://', inputmode: 'url' }), field('tag', T('标签'), { maxlength: 32 })) : null,
+    h('label', null, h('span', null, T('备注')), h('textarea', { id: 'fx', rows: 3, maxlength: 6000, value: v.x, oninput: put('x') })), box ? null : field('url', T('链接'), { maxlength: 2048, placeholder: 'https://', inputmode: 'url' }),
     f.err ? h('p', { class: 'w', role: 'alert' }, f.err) : null,
-    h('div', { class: 'ff' }, i ? h('button', { type: 'button', class: 'rd', onclick: async () => { if (S.sure !== 'i' + i.id) { S.sure = 'i' + i.id; return draw() } S.sure = ''; if (await ask({ do: 'cut', id: i.id })) close() } }, S.sure === 'i' + i.id ? '再次点击确认删除' : '删除') : null, i?.url && v.url === i.url ? h('button', { type: 'button', onclick: () => moyyi.link(i.url) }, '打开链接') : null, h('i', { class: 'sp' }), h('button', { type: 'button', onclick: close }, '取消'), h('button', { class: 'pr', disabled: !!f.busy || !(v.t.trim() || v.url.trim() || v.x.trim() || img) }, '保存')))
+    h('div', { class: 'ff' }, i ? h('button', { type: 'button', class: 'rd', onclick: async () => { if (S.sure !== 'i' + i.id) { S.sure = 'i' + i.id; return draw() } S.sure = ''; if (await ask({ do: 'cut', id: i.id })) close() } }, S.sure === 'i' + i.id ? T('再次点击确认删除') : T('删除')) : null, i?.url && v.url === i.url ? h('button', { type: 'button', onclick: () => moyyi.link(i.url) }, T('打开链接')) : null, h('i', { class: 'sp' }), h('button', { type: 'button', onclick: close }, T('取消')), h('button', { class: 'pr', disabled: !!f.busy || !(v.t.trim() || v.url.trim() || v.x.trim() || img) }, T('保存'))))
 }
 
 /* 做 */
@@ -159,7 +172,7 @@ async function fit(url, most, max) {
 async function take(files, text) {
   const a = app(); if (!a || (S.form && !S.form.app)) return false; const pic = [...files].find((f) => f.type.startsWith('image/')), url = /^https?:\/\/\S+$/.test(text.trim()) ? text.trim() : ''; if (a.kind !== 'box' || !(pic || (url && !S.form))) return false
   if (!pic) { edit(a, undefined, { url }); return true } if (!S.form) edit(a, undefined, {}); const f = S.form; f.busy = true; draw()
-  try { f.v.pic = await fit(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(pic) }), 2400, 45e5); f.dirty = true; f.err = '' } catch { f.err = '无法读取这张图片，请更换后重试' } f.busy = false; draw(); return true
+  try { f.v.pic = await fit(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(pic) }), 2400, 45e5); f.dirty = true; f.err = '' } catch { f.err = T('无法读取这张图片，请更换后重试') } f.busy = false; draw(); return true
 }
 
 /* 听 */

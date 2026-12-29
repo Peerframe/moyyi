@@ -62,6 +62,10 @@ test.describe('不对，放回去', { concurrency: 4 }, () => {
     const c = await talk('帮我修好'); await until(() => existsSync(join(ws, 'hero.css'))); await app.do({ c: 'stop', id: c.id }); await done(c); assert.ok(last(c).cut); app.quit(); const b = open(), d = b.chats.get(c.id); assert.deepEqual(b.brief(d).back, { n: 1, by: 0, job: d.job })
     await b.do({ c: 'undo', id: d.id }); assert.ok(!existsSync(join(ws, 'hero.css'))); assert.ok(readdirSync(join(root, 'data/back', d.id)).length); await b.do({ c: 'del', id: d.id }); assert.ok(!existsSync(join(root, 'data/back', d.id)))
   })
+  it('没跑过命令，停在文件写完、结果还没回来的时候：这个文件也算它改的，能放回去', async ({ app, ws }) => {
+    const c = { id: 'x1', ws, items: [{ k: 'ag', id: 'a', files: [], parts: [] }] }, step = { p: { kind: 'edit', x: 'a.css' } }, snap = { skip: new Map(), kept: [], after: async () => [{ p: 'a.css', add: 1, del: 0, h: [] }, { p: 'b.css', add: 1, del: 0, h: [] }], done() {}, rest() {} }
+    await app.changed({ ...c, plug: 'p' }, c.items, snap, Promise.resolve(), new Map([['1', step]]), Date.now()); assert.deepEqual(c.items[0].files.map((f) => [f.p, f.by]), [['a.css', undefined]])
+  })
   it('问了一句别的以后，前面那次的改动还能放回去，也说清是哪一次', async ({ app, ws, model, talk, done }) => {
     writeFileSync(join(ws, 'a.css'), '原来的样子\n'); const c = await done(await talk('换掉：a.css=新的样子')); await talk('为什么这样改', { id: c.id }); await done(c); assert.equal(app.brief(c).back.job, c.items[0].id); await app.do({ c: 'undo', id: c.id }); assert.equal(readFileSync(join(ws, 'a.css'), 'utf8'), '原来的样子\n')
     assert.equal(c.items.at(-1).old, '换掉：a.css=新的样子'); await talk('好的，继续', { id: c.id }); await done(c); assert.match(model.seen.at(-1).said, /用户没有要“换掉：a\.css=新的样子”那次的改动，已经放回去了/)

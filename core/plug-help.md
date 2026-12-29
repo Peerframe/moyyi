@@ -1,7 +1,7 @@
-# 写一个 moyyi 插件
+# 写一个 Moyyi 插件
 
 插件是用户自己的小改动。写在 `index.mjs` 里，导出下面的函数，用得到哪个写哪个。用户想要能看、能点的东西时，再写一个 `page.html`。
-只用 Node 自带的东西，不装包，不再拆成别的文件。写完不用自己运行，moyyi 会替你试，有问题会告诉你。
+只用 Node 自带的东西，不装包，不再拆成别的文件。写完不用自己运行，Moyyi 会替你试，有问题会告诉你。
 
 ```js
 export const about = '一两句话：什么时候做什么，内容放在哪'  // 用户在插件页上看到的说明。写得像软件里的功能说明：短，直接，不拟人，不聊天，比如“推送代码之前请求确认”
@@ -28,7 +28,7 @@ export async function after(turn, moyyi) {
   turn.next     // 接力时，接着轮到谁：'claude'、'codex'，没有就是 undefined
 }
 
-/** moyyi 开着时，每分钟叫一次。电脑睡着或 moyyi 没开时会漏掉，
+/** Moyyi 开着时，每分钟叫一次。电脑睡着或 Moyyi 没开时会漏掉，
  *  所以要判断“过了 9 点，今天还没做过”，不要判断“正好 9 点”。 */
 export async function minute(info, moyyi) {
   info.now      // 现在的时间，Date。只用它，不要自己 new Date()，不然没法试
@@ -79,6 +79,7 @@ export const net = true  // 要上网才写这一行。上网只用 fetch
 - 离开这一页它就关掉，正在填的东西要留就交给 `index.mjs`。
 - 页面自己不能上网，也读不到文件，要什么都让 `index.mjs` 去拿。外面的图片、脚本、字体都用不了。
 - 没有 `localStorage`、`alert`、`confirm`。要记的东西交给 `index.mjs` 放进 `moyyi.state`。
+- `moyyi.lang` 是界面的语言，`'zh'` 或 `'en'`。页面上的字想跟着换，就照它写两份；用户只用一种语言时不用管。
 - `http` 开头的链接，用户点了会在浏览器里打开。按钮要打开网页就用 `moyyi.link('https://…')`。
 - 窗口可能只有 480 像素宽，也可能很宽。
 

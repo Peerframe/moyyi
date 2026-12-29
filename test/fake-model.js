@@ -19,10 +19,16 @@ export function plan(whole, n, all, ws, cfg, who) {
   if (relay && /请你做/.test(said)) {
     if (/没完没了/.test(all)) return { say: `我再看看。\n\n>>> 交给 ${who === 'codex' ? 'Claude Code' : 'Codex'}：再来一次` }
     if (who === 'codex') return /复查/.test(said) ? n ? { say: '都正常，可以了。\n\n>>> 叫用户' } : sh('cat hero.css') : n ? { say: '标题被导航压住一点。\n\n>>> 交给 Claude Code：给导航留出位置，改好请复查' } : sh('cat hero.css', '我来看看。')
-    return n ? { say: '留好位置了。\n\n>>> 交给 Codex：复查一遍' } : write(ws + '/nav.css', 'nav {\n  height: 64px;\n}\n')
+    return n ? { say: '留好位置了。\n\n>>> 交给 Codex：复查一遍' } : write('nav.css', 'nav {\n  height: 64px;\n}\n')
   }
-  if (relay && said.includes('接力')) return [write(ws + '/hero.css', '.hero {\n  min-height: 100svh;\n}\n', '先改首屏。')][n] ?? { say: '首屏高度改成跟着屏幕走。' + (said.includes('忘了') ? '' : said.includes('问我') ? '\n\n>>> 叫用户' : '\n\n>>> 交给 Codex：检查 hero.css，有问题列出来') }
+  if (relay && said.includes('接力')) return [write('hero.css', '.hero {\n  min-height: 100svh;\n}\n', '先改首屏。')][n] ?? { say: '首屏高度改成跟着屏幕走。' + (said.includes('忘了') ? '' : said.includes('问我') ? '\n\n>>> 叫用户' : '\n\n>>> 交给 Codex：检查 hero.css，有问题列出来') }
+  if (said.startsWith('选颜色')) { // 给出选项让用户点。两家的写法不一样
+    const q = [{ q: '首页用哪种主色？', h: '主色', l: [['墨绿 (Recommended)', '和“林间小屋”这个名字最搭 #2f5d43 #f4f1e8 #f0c987'], ['深蓝', '更稳重，适合放作品 #23415e #eef2f6 #c9d6e2'], ['黑白', '靠字号和留白区分层次 #1c1c1c #ffffff #d9d9d9']] }, { q: '哪些页面要一起改？', h: '页面', many: 1, l: [['关于', '个人介绍'], ['作品', '作品列表']] }].slice(0, said.includes('一题') ? 1 : 2)
+    if (n) return { say: '按你选的来。' }
+    return { say: '有几处需要你选。', tool: ['Ask', { questions: q.map((x, i) => who === 'codex' ? { id: 'q' + i, header: x.h, question: x.q, options: x.l.map(([label, description]) => ({ label, description })) } : { header: x.h, question: x.q, multiSelect: !!x.many, options: x.l.map(([label, description]) => ({ label, description })) }) }] }
+  }
   if (said.startsWith('跑：')) return n ? { say: '跑完了。' } : sh(said.slice(2).trim())
+  if (said.includes('用户已允许刚才被拦下')) return n ? { say: '跑完了。' } : sh(/跑：(.*)/.exec(all)[1].trim())
   if (said.startsWith('记笔记')) return n ? { say: '记下了。' } : write(join(cfg, 'projects/x/memory/a.md'), '暗号\n')
   if (said.includes('慢慢')) return n ? { say: '睡醒了。' } : sh(`until [ -f '${ws}/never' ]; do sleep 1; done`, '好，这个要一会儿。')
   if (said.includes('修好')) return [sh('ls && cat README.md', '先看看项目里有什么。'), write(ws + '/hero.css', '.hero {\n  min-height: 100svh;\n}\n', '找到了，补上首屏高度。')][n] ?? { say: '首屏空白修好了。\n\n- 原因：高度写死\n- 改动：`hero.css` 一处' }
@@ -47,6 +53,8 @@ export function fakeModel(ws, cfg = '') {
     if (said.includes('没登录') || state.down === 'login') return { code: 401, body: { type: 'error', error: { type: 'authentication_error', message: 'OAuth token has expired. Please run /login' } } }
     if (said.includes('没额度') || state.down === 'limit' || (state.after && n >= state.after)) return { code: 429, head: { 'anthropic-ratelimit-unified-status': 'rejected', 'anthropic-ratelimit-unified-reset': String(hour()), 'anthropic-ratelimit-unified-representative-claim': 'five_hour', 'x-should-retry': 'false' }, body: { type: 'error', error: { type: 'rate_limit_error', message: 'This request would exceed your account\'s rate limit.' } } }
   }
-  return fakeServer({ state, odd, plan: (said, n, all, who, pics) => pics.length && !/<relay>|^工具：/.test(said) ? { say: `看到 ${pics.length} 张图${who === 'claude' ? '：' + pics.join('、') : ''}。${said.trim().slice(0, 200)}` } : plan(said, n, all, ws, cfg, who) }).then((s) => ({ ...s, state }))
+  // 审查一条命令：假装看过了，含 http 的不通过
+  const vet = (s) => { const x = /<command>\n([\s\S]*?)\n<\/command>/.exec(s)?.[1] ?? ''; return { say: /装坏/.test(x) ? '不是 JSON' : JSON.stringify(/http/.test(x) ? { ok: false, why: '会从网络下载内容，无法事先检查' } : { ok: true, why: '只在当前文件夹里写一个文件' }) } }
+  return fakeServer({ state, odd, plan: (said, n, all, who, pics, form) => form ? vet(said) : pics.length && !/<relay>|^工具：/.test(said) ? { say: `看到 ${pics.length} 张图${who === 'claude' ? '：' + pics.join('、') : ''}。${said.trim().slice(0, 200)}` } : plan(said, n, all, ws, cfg, who) }).then((s) => ({ ...s, state }))
 }
 export { codexHome }

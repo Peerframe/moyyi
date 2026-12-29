@@ -116,7 +116,10 @@ test('标题不写叫谁来做，只提到名字的不动', () => {
     ['让 Codex 去看看首屏', '看看首屏'],
     ['让 Codex 去掉首屏空白', '去掉首屏空白'],
     ['让 Claude Code 的名字加粗', '让 Claude Code 的名…'],
-    ['帮我修好首屏，谢谢', '帮我修好首屏']
+    ['帮我修好首屏，谢谢', '帮我修好首屏'],
+    ['修复 index.html 的空白。然后提交', '修复 index.html 的空…'],
+    ['Fix the blank area in index.html. Then test it', 'Fix the blank area in index.html'],
+    ['Refactor the settings page so it loads faster', 'Refactor the settings page so it…']
   ]) assert.equal(title(say), expected, say)
   for (const say of ['把 Codex 改成大写', 'Claude Code 来源在哪', '让 Codex 的名字加粗', '给 Codex 加个图标', '让 CodexX 改名', '然后改首屏', '让 Codex 检查']) {
     assert.equal(title(say), say)

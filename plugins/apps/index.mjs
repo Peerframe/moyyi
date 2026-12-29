@@ -101,7 +101,7 @@ const from = (v, c) => { const o = {}; for (const [k, to] of [['title', 't'], ['
 export const tools = {
   apps_look: {
     t: '看“应用”里的东西', read: true,
-    about: (m) => `看用户存在 moyyi“应用”里的东西，有清单和收藏夹两种。${has(m)}不带 app 就列出有哪些应用；带上 app 就列出里面的内容，# 后面是编号。`,
+    about: (m) => `看用户存在 Moyyi“应用”里的东西，有清单和收藏夹两种。${has(m)}不带 app 就列出有哪些应用；带上 app 就列出里面的内容，# 后面是编号。`,
     in: { 'app?': '应用的名字', 'find?': '只看含有这些字的', 'left?': { type: 'boolean', description: '只看清单里没做完的' } },
     run(a, m) {
       const s = open(m); if (!text(a.app, 60)) return has(m); const p = named(s, a.app) ?? fail(`没有叫“${a.app}”的应用。${has(m)}`), w = line(a.find, 200).toLowerCase().split(' ').filter(Boolean)
@@ -134,7 +134,7 @@ export const tools = {
   },
   apps_remove: {
     t: '从“应用”里删掉',
-    about: '从用户的“应用”里删掉几条。用户明确说要删才用，删之前 moyyi 会先问用户。先用 apps_look 看编号。做完了的只要打勾，不用删。',
+    about: '从用户的“应用”里删掉几条。用户明确说要删才用，删之前 Moyyi 会先问用户。先用 apps_look 看编号。做完了的只要打勾，不用删。',
     in: { ids: { type: 'array', items: { type: 'integer' }, description: '编号' } },
     ask(a, m) { const s = open(m), l = ids(s, a).map((x) => item(s, x)); return { t: `请求从“${one(s, l[0].app).t}”中删除 ${l.length} 条内容`, code: l.map((i) => i.t).join('\n') } },
     run(a, m) { const s = open(m), l = ids(s, a), p = one(s, item(s, l[0]).app), t = l.map((x) => item(s, x).t); cut(m, l); return { text: `删掉了：${t.join('、')}。“${p.t}”现在 ${count(s, p)}。`, go: { id: p.id, t: p.t } } },

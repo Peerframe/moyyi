@@ -1,4 +1,4 @@
-// moyyi 自己存的东西各占多少地方。只数它自己的文件夹，你的工作区不算。
+// Moyyi 自己存的东西各占多少地方。只数它自己的文件夹，你的工作区不算。
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 

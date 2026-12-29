@@ -1,4 +1,4 @@
-// Codex 每条命令都会先问 moyyi。沙箱只挡文件夹外面和联网，挡不住在文件夹里删改，所以只有这里认得出是“纯读、而且只读工作区里”的才替你放行，别的都问你。
+// Codex 每条命令都会先问 Moyyi。沙箱只挡文件夹外面和联网，挡不住在文件夹里删改，所以只有这里认得出是“纯读、而且只读工作区里”的才替你放行，别的都问你。
 import { existsSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'

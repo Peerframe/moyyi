@@ -18,7 +18,7 @@ const p = spawn('${bins.claude}', a, { stdio: [how === 'mute' ? 'pipe' : 'inheri
 if (how === 'mute') { let b = ''; process.stdin.on('data', (d) => { b += d; let i; while ((i = b.indexOf('\\n')) >= 0) { const m = JSON.parse(b.slice(0, i)); b = b.slice(i + 1); if (m.request?.hooks) m.request.hooks = {}; p.stdin.write(JSON.stringify(m) + '\\n') } }).on('end', () => p.stdin.end()) }
 `
 const NOTE = "export const before = async (s, m) => { m.state.n = (m.state.n ?? 0) + 1 }"
-/** 装一个 1.0.0，再开 moyyi */
+/** 装一个 1.0.0，再开 Moyyi */
 async function rig({ app, root }) {
   const bin = join(root, 'bin'); mkdirSync(bin); const put = (v, how = 'fine') => { writeFileSync(join(bin, 'claude'), wrap(v, how)); chmodSync(join(bin, 'claude'), 0o755) }; put('1.0.0')
   const keep = new Keep({ dir: join(root, 'data/programs'), env: app.env, path: bin, plugs: app.plugs, ags: ['claude'] }); app.keep = keep; keep.put = (a, b) => { app.bins[a] = b }; app.bins = { ...app.bins, ...await keep.open() }; assert.equal(app.bins.claude, join(bin, 'claude'), '第一次先直接用，不让你等'); await keep.check(); return { keep, put, bin, up: () => keep.view('claude') }

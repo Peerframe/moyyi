@@ -30,7 +30,7 @@ test.describe('额度用完', { concurrency: 4 }, () => {
     model.state.down = 'limit'; const c = await done(await talk('帮我修好')), z = last(c); await app.do({ c: 'later', id: c.id, on: true }); await app.do({ c: 'later', id: c.id, on: false }); assert.equal(app.brief(c).wait, true); app.tick(Date.now() + 1e9); assert.ok(!app.runs.has(c.id))
     await app.do({ c: 'later', id: c.id, on: true }); await app.do({ c: 'swap', id: c.id }); await done(c); assert.equal(z.err.wait, undefined); app.tick(Date.now() + 1e9); assert.ok(!app.runs.has(c.id))
   })
-  it('等的时候关掉过 moyyi：下次打开时接着做', async ({ app, open, root, model, talk, done, last, until }) => {
+  it('等的时候关掉过 Moyyi：下次打开时接着做', async ({ app, open, root, model, talk, done, last, until }) => {
     model.state.down = 'limit'; const c = await done(await talk('帮我修好')); await app.do({ c: 'later', id: c.id, on: true, perm: 'work' }); app.quit(); assert.ok(JSON.parse(readFileSync(join(root, 'data/chats', c.id + '.json'))).items.at(-1).err.wait)
     model.state.down = ''; const b = open(), d = b.chats.get(c.id); b.tick(Date.now() + 2 * 3600e3); await until(() => b.runs.has(c.id)); await done(d, b); assert.equal(last(d).err, undefined); assert.equal(d.items.at(-1).k, 'end')
   })

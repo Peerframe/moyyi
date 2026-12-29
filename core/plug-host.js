@@ -1,11 +1,11 @@
-// 插件在这里面跑：每个插件单独一个进程，出错、卡住都碰不到 moyyi。能读什么、写什么由 plug.js 用 Node 自带的权限开关定死。
+// 插件在这里面跑：每个插件单独一个进程，出错、卡住都碰不到 Moyyi。能读什么、写什么由 plug.js 用 Node 自带的权限开关定死。
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 
 const [file, dir, trial] = process.argv.slice(2), HOOKS = ['before', 'after', 'minute'], out = (o) => process.stdout.write(JSON.stringify(o) + '\n')
-console.log = console.info = console.debug = console.error // 标准输出是跟 moyyi 说话用的
+console.log = console.info = console.debug = console.error // 标准输出是跟 Moyyi 说话用的
 const ACT = { FileSystemWrite: '写', FileSystemRead: '读', ChildProcess: '启动其他程序', Net: '访问网络', WorkerThreads: '创建线程' }
 /** 出的错，说成一句人话，带上在第几行 */
 function plain(e) {

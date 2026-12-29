@@ -1,4 +1,4 @@
-// 插件：你自己的小改动。单独放在 moyyi 的数据文件夹里，谁更新都冲不掉。
+// 插件：你自己的小改动。单独放在 Moyyi 的数据文件夹里，谁更新都冲不掉。
 // 每个插件一个文件夹：draft/ 是 Agent 在写的，live.mjs 和 live.html 是你点了头、真正在用的，data/ 是它自己存的东西。
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -90,12 +90,12 @@ export class Plugs {
   mark(p, { why, ...next }, code = '') { if (!this.all.includes(p)) return p; Object.assign(p, { st: why ? 'bad' : 'ok', why, tried: hash(code), next }); this.save(p); return p }
 
   /* 现成的 */
-  /** 跟着 moyyi 一起来、还没装的 */
+  /** 跟着 Moyyi 一起来、还没装的 */
   goods() { return [...this.stock].filter(([k]) => !this.all.some((p) => p.from === k)).map(([k, { t, x, ic }]) => ({ k, t, x, ic })) }
   lay(p, a, b) { for (const [f, x] of [['draft/index.mjs', a], ['draft/page.html', b]]) if (x === undefined) rmSync(this.at(p, f), { force: true }); else writeFileSync(this.at(p, f), x, { mode: 0o600 }) }
   /** 装上一个现成的。跟自己写的一样，先试过才打开，以后也能改 */
   async take(k) { const s = this.stock.get(k); if (!s || this.all.some((p) => p.from === k)) return; const p = this.make(s.t); p.from = k; this.lay(p, s.a, s.b); await this.try(p); if (p.st === 'ok') { p.sum = s.sum; this.use(p) } return p }
-  /** moyyi 带来了新的一版：你没改过的跟着换，改过的不动。新的试不过，就还用原来的 */
+  /** Moyyi 带来了新的一版：你没改过的跟着换，改过的不动。新的试不过，就还用原来的 */
   async renew() {
     for (const p of [...this.all]) {
       const s = this.stock.get(p.from), a = this.code(p), b = this.code(p, 'draft/page.html'), was = p.on; if (!s || !p.sum || s.sum === p.sum || p.st !== 'ok' || hash(this.both(p) ?? '') !== p.sum || hash(this.both(p, 1) ?? '') !== p.sum) continue

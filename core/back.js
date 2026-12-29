@@ -1,4 +1,4 @@
-// 放回去。每一轮做完，变过的文件动手前的样子留一份在 moyyi 自己的文件夹里，按内容存，一样的只存一份。
+// 放回去。每一轮做完，变过的文件动手前的样子留一份在 Moyyi 自己的文件夹里，按内容存，一样的只存一份。
 // 动之前先核对：文件还是它改完的那个样子才动，你后来又改过的不碰。换下来的也留着，所以能再放上来。
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
