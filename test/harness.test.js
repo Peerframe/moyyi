@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -20,6 +21,7 @@ test.describe('跟 Harness 说话', { concurrency: 4 }, () => {
     const c = await done(await talk(...hs('帮我修好首屏', { perm: 'free' }))), z = last(c); assert.equal(z.err, undefined); assert.equal(z.a, 'harness'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['run', 'edit'])
     assert.ok(existsSync(join(ws, 'hero.css'))); assert.deepEqual(z.files.map((f) => [f.p, f.made, f.add]), [['hero.css', 1, 3]]); assert.equal(c.items.at(-1).k, 'end'); assert.deepEqual(z.use, { n: 3, max: 8 }); assert.equal(c.who.harness.model, 'fake-harness')
   })
+  it('在工作树里做，合并后才到当前文件夹', async ({ app, ws, talk, done }) => { for (const g of [['init', '-q', '-b', 'main'], ['config', 'user.name', 't'], ['config', 'user.email', 't@example.com'], ['config', 'commit.gpgsign', 'false'], ['add', '-A'], ['commit', '-qm', '开始']]) execFileSync('git', g, { cwd: ws }); const c = await done(await talk(...hs('补丁：a.css=x', { tree: { from: 'main' } }))); assert.ok(existsSync(join(c.tree.dir, 'a.css'))); assert.ok(!existsSync(join(ws, 'a.css'))); await app.do({ c: 'tree', do: 'merge', id: c.id }); assert.ok(existsSync(join(ws, 'a.css'))) })
   it('撤销它的改动', async ({ app, ws, talk, done }) => { const c = await done(await talk(...hs('补丁：a.css=x'))); assert.ok(existsSync(join(ws, 'a.css'))); await app.do({ c: 'undo', id: c.id }); assert.ok(!existsSync(join(ws, 'a.css'))) })
   it('工作区内修改：改文件和只读命令不问，别的命令先问', async ({ app, ws, talk, done, ask, last }) => {
     await done(await talk(...hs('补丁：a.css=x'))); assert.equal(readFileSync(join(ws, 'a.css'), 'utf8'), 'x\n'); const r = await done(await talk(...hs('跑：cat README.md'))); assert.equal(last(r).parts.find((p) => p.kind === 'run').out.trim(), 'hi')

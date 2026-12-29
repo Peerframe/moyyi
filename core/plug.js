@@ -1,4 +1,4 @@
-// 插件：你自己的小改动。单独放在 moyyi 的数据文件夹里，谁更新都冲不掉。
+// 插件：你自己的小改动。单独放在 Moyyi 的数据文件夹里，谁更新都冲不掉。
 // 每个插件一个文件夹：draft/ 是 Agent 在写的，live.mjs 和 live.html 是你点了头、真正在用的，data/ 是它自己存的东西。
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -11,8 +11,8 @@ import { Script } from 'node:vm'
 import { lines, why } from './util.js'
 
 const ME = dirname(fileURLToPath(import.meta.url)), HOST = join(ME, 'plug-host.js'), WAIT = { load: 10000, before: 10000, after: 20000, minute: 30000, day: 40000, page: 20000, tools: 5000, nod: 10000, tool: 30000 }, REST = 20000, MANY = 40
-// 旧的 Node 管不住上网，那就当它会上网，只准读工作区
-const NET = process.allowedNodeEnvironmentFlags.has('--allow-net')
+// 旧的 Node（25 之前）管不住上网，不上网的插件就再套一层系统沙盒。沙盒打不开，插件也就开不了，不会漏过去
+const NET = process.allowedNodeEnvironmentFlags.has('--allow-net'), SHUT = ['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network*)']
 /** 复制它存的东西去试。同一块盘上是“写时复制”，再大也不占地方 */
 const twin = (a, b) => existsSync(a) ? cp(a, b, { recursive: true, mode: constants.COPYFILE_FICLONE }) : undefined
 const real = (p) => { try { return realpathSync(p) } catch { return p } }
@@ -32,8 +32,8 @@ const named = (x) => (/<title[^>]*>([^<]*)<\/title>/i.exec(x)?.[1] ?? '').replac
 class Host {
   constructor(o) { Object.assign(this, o); this.n = 0 }
   open() {
-    const { file, dir, net, trial } = this, read = net || !NET ? [HOST, file, dir, ...this.ws()] : ['*'], env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TZ', 'TMPDIR'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])); mkdirSync(dir, { recursive: true, mode: 0o700 })
-    const p = this.p = spawn(process.execPath, ['--permission', '--no-warnings', '--max-old-space-size=256', ...(net && NET ? ['--allow-net'] : []), ...[...new Set(read.flatMap((r) => [r, real(r)]))].map((r) => '--allow-fs-read=' + r), ...new Set([dir, real(dir)].map((r) => '--allow-fs-write=' + r)), HOST, file, dir, trial ? 'trial' : ''], { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    const { file, dir, net, trial } = this, shut = !net && !NET, read = net ? [HOST, file, dir, ...this.ws()] : ['*'], env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TZ', 'TMPDIR'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])); mkdirSync(dir, { recursive: true, mode: 0o700 })
+    const [bin, ...args] = [...(shut ? SHUT : []), process.execPath, '--permission', '--no-warnings', '--max-old-space-size=256', ...(net && NET ? ['--allow-net'] : []), ...[...new Set(read.flatMap((r) => [r, real(r)]))].map((r) => '--allow-fs-read=' + r), ...new Set([dir, real(dir)].map((r) => '--allow-fs-write=' + r)), HOST, file, dir, trial ? 'trial' : '', shut ? 'shut' : ''], p = this.p = spawn(bin, args, { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] })
     const wait = this.wait = new Map(); let err = ''; p.stderr.on('data', (d) => { err = (err + d).slice(-600) }); p.stdin.on('error', () => {}); p.on('error', (e) => { err = e.message })
     lines(p.stdout, (m) => { if (m.note) return this.note?.(m.note); if ('side' in m) return this.side?.(m.side); if (m.oops) { err = m.oops; return } const w = wait.get(m.n); wait.delete(m.n); w?.(m); if (this.p === p) this.rest() })
     p.on('close', () => { if (this.p === p) this.p = undefined; for (const f of wait.values()) f({ bad: err.trim() || '插件意外退出' }); wait.clear() })
@@ -90,12 +90,12 @@ export class Plugs {
   mark(p, { why, ...next }, code = '') { if (!this.all.includes(p)) return p; Object.assign(p, { st: why ? 'bad' : 'ok', why, tried: hash(code), next }); this.save(p); return p }
 
   /* 现成的 */
-  /** 跟着 moyyi 一起来、还没装的 */
+  /** 跟着 Moyyi 一起来、还没装的 */
   goods() { return [...this.stock].filter(([k]) => !this.all.some((p) => p.from === k)).map(([k, { t, x, ic }]) => ({ k, t, x, ic })) }
   lay(p, a, b) { for (const [f, x] of [['draft/index.mjs', a], ['draft/page.html', b]]) if (x === undefined) rmSync(this.at(p, f), { force: true }); else writeFileSync(this.at(p, f), x, { mode: 0o600 }) }
   /** 装上一个现成的。跟自己写的一样，先试过才打开，以后也能改 */
   async take(k) { const s = this.stock.get(k); if (!s || this.all.some((p) => p.from === k)) return; const p = this.make(s.t); p.from = k; this.lay(p, s.a, s.b); await this.try(p); if (p.st === 'ok') { p.sum = s.sum; this.use(p) } return p }
-  /** moyyi 带来了新的一版：你没改过的跟着换，改过的不动。新的试不过，就还用原来的 */
+  /** Moyyi 带来了新的一版：你没改过的跟着换，改过的不动。新的试不过，就还用原来的 */
   async renew() {
     for (const p of [...this.all]) {
       const s = this.stock.get(p.from), a = this.code(p), b = this.code(p, 'draft/page.html'), was = p.on; if (!s || !p.sum || s.sum === p.sum || p.st !== 'ok' || hash(this.both(p) ?? '') !== p.sum || hash(this.both(p, 1) ?? '') !== p.sum) continue
@@ -128,7 +128,7 @@ export class Plugs {
     if (JSON.stringify(side) !== JSON.stringify(p.side)) { p.side = side; this.save(p) }
   }
   /** 工作区变了，上网的插件能读的地方也跟着变，下次用时重开 */
-  moved() { for (const p of this.all) if (p.net || !NET) this.shut(p) }
+  moved() { for (const p of this.all) if (p.net) this.shut(p) }
   /** 页面来要东西没要到，由那一页自己说；别的没跑成，记在插件头上 */
   async call(p, hook, a) { const r = await this.host(p).call(hook, a); if (hook === 'page' || hook === 'nod') return r; if (p.pg && hook !== 'tools') this.did(p); if (hook === 'tool') return r; // 工具没做成，直接告诉 Agent
     if (r.bad && p.on) this.hurt(p, r.bad); else if (!r.bad && p.bad) { delete p.bad; this.save(p) } return r }

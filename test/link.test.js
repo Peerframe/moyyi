@@ -1,0 +1,35 @@
+// 连接器：两家各自的设置里看、加、开关、移除。都在测试自己的文件夹里，碰不到你的设置
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+import { linkOf } from '../core/link.js'
+import { cx, it } from './kit.js'
+
+const CMD = `node ${resolve('test/mcp.mjs')}`
+/** 做一步，等它把结果送出来 */
+const step = async (app, m) => { const n = app.ev.length; await app.do({ c: 'wire', ...m }); const l = app.ev.slice(n); return { bad: l.findLast((x) => x.e === 'link')?.bad, l: l.findLast((x) => x.e === 'links' && !x.busy)?.l, at(k) { return this.l?.find((x) => x.n === k) } } }
+test.describe('连接器', { concurrency: 4 }, () => {
+  test('名称和地址', () => {
+    for (const x of [{ n: '-s', url: 'https://a.com' }, { n: 'a b', url: 'https://a.com' }, { n: 'moyyi', url: 'https://a.com' }, { n: 'a', url: 'http://a.com' }, { n: 'a', url: 'https://u:p@a.com' }, { n: 'a', url: 'file:///x' }, { n: 'a', cmd: 'a | b' }, { n: 'a', cmd: 'KEY=1 a' }, { n: 'a', cmd: '$(x)' }, { n: 'a', cmd: '' }]) assert.ok(linkOf(x).bad, JSON.stringify(x))
+    assert.deepEqual(linkOf({ n: 'a', cmd: 'npx -y "b c"' }), { to: { cmd: ['npx', '-y', 'b c'] } }); assert.deepEqual(linkOf({ n: 'a', url: 'http://localhost:3/mcp' }), { to: { url: 'http://localhost:3/mcp' } })
+  })
+  it('加一次两家都有；关掉、打开、移除都写回去', async ({ app, root }) => {
+    const toml = () => readFileSync(join(root, 'codex/config.toml'), 'utf8'), json = () => JSON.parse(readFileSync(join(root, 'cfg/.claude.json'), 'utf8')).mcpServers ?? {}
+    let r = await step(app, { do: 'look' }); assert.deepEqual(r.l, [])
+    r = await step(app, { do: 'add', n: 'files', cmd: CMD, to: ['claude', 'codex'] }); assert.equal(r.bad, undefined); assert.deepEqual([r.at('files').claude.st, r.at('files').claude.tools, r.at('files').codex.st, r.at('files').codex.tools], ['ok', 2, 'ok', 2]); assert.ok(json().files); assert.match(toml(), /\[mcp_servers\.files\]/); assert.match(toml(), /model = "fake-codex"/)
+    assert.match((await step(app, { do: 'add', n: 'files', cmd: CMD, to: ['claude'] })).bad, /同名/)
+    r = await step(app, { do: 'turn', n: 'files', a: 'codex', on: false }); assert.equal(r.at('files').codex.st, 'off'); assert.match(toml(), /enabled = false/); r = await step(app, { do: 'turn', n: 'files', a: 'codex', on: true }); assert.equal(r.at('files').codex.st, 'ok')
+    r = await step(app, { do: 'turn', n: 'files', a: 'claude', on: false }); assert.equal(r.at('files').claude.st, 'off'); assert.ok(json().files); r = await step(app, { do: 'drop', n: 'files' }); assert.deepEqual(r.l, []); assert.ok(!json().files); assert.doesNotMatch(toml(), /files/); assert.deepEqual(app.set.mute, [])
+  })
+  it('只在一家有的，打开另一家就照着加；起不来的说原因', async ({ app }) => {
+    let r = await step(app, { do: 'look' }); r = await step(app, { do: 'add', n: 'one', cmd: CMD, to: ['claude'] }); assert.equal(r.at('one').codex, undefined); r = await step(app, { do: 'turn', n: 'one', a: 'codex', on: true }); assert.equal(r.at('one').codex.st, 'ok')
+    r = await step(app, { do: 'add', n: 'gone', cmd: 'no-such-mcp', to: ['claude', 'codex'] }); assert.equal(r.at('gone').claude.st, 'bad'); assert.equal(r.at('gone').codex.st, 'bad'); assert.ok(r.at('gone').codex.why)
+  })
+  it('送到界面的不带完整命令和网址', async ({ app }) => { await step(app, { do: 'look' }); await step(app, { do: 'add', n: 'k', cmd: CMD + ' --token 很秘密', to: ['claude', 'codex'] }); assert.doesNotMatch(JSON.stringify(app.ev.filter((x) => x.e === 'links')), /很秘密/) })
+  it('Claude Code 关掉的这一轮就不带，仅可查看时都不带', async ({ app, model, talk, done }) => {
+    await step(app, { do: 'look' }); await step(app, { do: 'add', n: 't', cmd: CMD, to: ['claude', 'codex'] }); const has = () => /mcp__t__|ToolSearch/.test(JSON.stringify(model.seen.at(-1).tools))
+    const c = await done(await talk('外接工具', { perm: 'free' })); assert.ok(c.items.findLast((z) => z.k === 'ag').parts.some((p) => p.kind === 'other' && !p.bad)); await step(app, { do: 'turn', n: 't', a: 'claude', on: false }); const d = await done(await talk('外接工具', { perm: 'free' })); assert.ok(d.items.findLast((z) => z.k === 'ag').parts.some((p) => p.kind === 'other' && p.bad))
+    await done(await talk('你好', { perm: 'view' })); assert.ok(!has()); await done(await talk(...cx('你好'))); assert.match(model.seen.at(-1).tools, /mcp__t__poke/); await done(await talk(...cx('你好', { perm: 'view' }))); assert.doesNotMatch(model.seen.at(-1).tools, /mcp__t__poke/)
+  })
+})

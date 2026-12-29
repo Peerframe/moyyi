@@ -16,3 +16,9 @@ export function risk(cmd) {
   if (has.has('out')) l.push(['out', '会发布到外部']); if (has.has('del')) l.push(['del', '会删除内容']); if (has.has('drop')) l.push(['del', '会丢弃未提交的改动']); if (has.has('root')) l.push(['root', '使用管理员权限'])
   return l.length ? { l, hot: [...hot].slice(0, 12) } : undefined
 }
+
+const MUST = { del: '删除文件', drop: '丢弃改动', out: '发布到外部', root: '使用管理员权限' }
+/** 自动审查时也一定要你点头的。返回卡片上的一句话，不用的返回 undefined */
+export function must(cmd) { const x = String(cmd ?? ''), k = RULES.find(([, re]) => x.search(re) >= 0)?.[0]; return k && `${MUST[k]}不会自动批准，每次都由你决定。` }
+/** 自动审查没有批准，说成一句话 */
+export const refusal = (why) => { const x = String(why ?? '').replace(/^\[([^\]]+)\]\s*$/, '$1').trim(); return !x || /classifier unavailable|could not evaluate|cannot determine/i.test(x) ? '自动审查暂时不可用，请你决定。' : `自动审查未批准：${x.slice(0, 300).replace(/[。.]$/, '')}。` }

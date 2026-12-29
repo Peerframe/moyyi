@@ -1,5 +1,5 @@
 // 一轮前后各记一次工作区的样子，比出到底改了什么，命令改的、删的也算。
-// 用系统的 git 来比，但索引和内容都放 moyyi 自己的文件夹，用完就清，不碰项目自己的 .git；不是 git 项目也能用。
+// 用系统的 git 来比，但索引和内容都放 Moyyi 自己的文件夹，用完就清，不碰项目自己的 .git；不是 git 项目也能用。
 import { execFile } from 'node:child_process'
 import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'

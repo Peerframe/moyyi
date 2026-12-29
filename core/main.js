@@ -13,7 +13,8 @@ const dir = process.env.MOYYI_DATA || join(homedir(), 'Library/Application Suppo
 const path = await shellPath()
 const env = cleanEnv(path, JSON.parse(process.env.MOYYI_ENV || '{}'))
 const store = new Store(dir), plugs = new Plugs(join(dir, 'plugins'), fileURLToPath(new URL('../plugins', import.meta.url))), keep = new Keep({ dir: join(dir, 'programs'), env, path, plugs })
-const app = new App({ store, env, plugs, keep, bins: await keep.open(), emit: (m) => process.stdout.write(JSON.stringify(m) + '\n') })
+// 工作树不放数据文件夹：那里的路径带空格，不少构建工具在里面会出错
+const app = new App({ store, env, lang: process.env.MOYYI_LANG === 'en' ? 'en' : 'zh', plugs, keep, trees: process.env.MOYYI_DATA ? join(dir, 'trees') : join(homedir(), '.moyyi/trees'), bins: await keep.open(), emit: (m) => process.stdout.write(JSON.stringify(m) + '\n') })
 plugs.renew().catch((e) => process.stderr.write(`${e.stack}\n`)) // 带来的插件有新的一版，没改过的跟着换
 const bye = () => { try { keep.quit(); app.quit() } finally { process.exit(0) } }
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, bye)
