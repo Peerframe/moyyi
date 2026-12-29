@@ -65,7 +65,7 @@ function dialog() {
   return box('添加插件', () => { const t = (S.want ?? '').trim(); if (!t) return focus('pi'); S.want = ''; S.dlg = null; post({ c: 'plug', do: 'make', t, to: by }); draw() }, h('p', null, '描述需要的功能，Agent 会编写插件并自动测试，由你决定是否启用。'),
     h('label', { class: 'vh', for: 'pi' }, '需要的功能'), h('textarea', { id: 'pi', rows: 2, maxlength: 400, value: S.want ?? '', placeholder: '例如：推送代码之前先向我确认', oninput: (e) => { S.want = e.target.value; draw() }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!e.isComposing && e.keyCode !== 229) e.target.form.requestSubmit() } } }),
     h('div', { class: 'xe' }, EX.map(([x, k]) => h('button', { type: 'button', onclick: () => { S.want = x; draw(); focus('pi') } }, glyph({ hooks: [k], pg: k === 'page' }, 16), h('span', null, x)))),
-    h('div', { class: 'xb' }, h('span', null, '编写者'), h('div', { class: 'sg', role: 'group', 'aria-label': '编写者' }, Object.keys(WHO).map((a) => h('button', { type: 'button', class: 'mc' + (a === by ? ' on' : ''), 'aria-pressed': String(a === by), disabled: !ready(a) && a !== by, onclick: () => { S.by = a; draw() } }, WHO[a])))),
+    h('div', { class: 'xb' }, h('span', null, '编写者'), h('div', { class: 'sg', role: 'group', 'aria-label': '编写者' }, FREE.map((a) => h('button', { type: 'button', class: 'mc' + (a === by ? ' on' : ''), 'aria-pressed': String(a === by), disabled: !ready(a) && a !== by, onclick: () => { S.by = a; draw() } }, WHO[a])))),
     h('p', { class: 'xk' }, ic('info', 16), h('span', null, '插件独立运行，只能写入自己的文件夹，默认不能访问网络。')), h('button', { class: 'bt pr', disabled: !t }, '开始编写'))
 }
 

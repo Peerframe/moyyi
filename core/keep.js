@@ -4,7 +4,8 @@
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
-import { AG, installed, newer } from './agents.js'
+import { AG, FREE, installed, newer } from './agents.js'
+import { find } from './util.js'
 import { trial } from './trial.js'
 import { ask, version } from './util.js'
 
@@ -12,16 +13,18 @@ import { ask, version } from './util.js'
 const whole = (r) => /^(.*\/codex-cli)\/CodexCLI\.app\//.exec(r)?.[1] ?? /^(.*?\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(r)?.[1] ?? r
 
 export class Keep {
-  constructor({ dir, env, path, plugs, ags = Object.keys(AG) }) { Object.assign(this, { dir, env, path, plugs, ags, seen() {}, put() {}, no: new Set(), ac: new AbortController(), line: Promise.resolve() }); mkdirSync(dir, { recursive: true, mode: 0o700 }); this.f = join(dir, 'programs.json'); try { this.rec = JSON.parse(readFileSync(this.f, 'utf8')) } catch { this.rec = {} } }
+  constructor({ dir, env, path, plugs, ags = FREE }) { Object.assign(this, { dir, env, path, plugs, ags, seen() {}, put() {}, no: new Set(), ac: new AbortController(), line: Promise.resolve() }); mkdirSync(dir, { recursive: true, mode: 0o700 }); this.f = join(dir, 'programs.json'); try { this.rec = JSON.parse(readFileSync(this.f, 'utf8')) } catch { this.rec = {} } }
   save() { writeFileSync(this.f + '.new', JSON.stringify(this.rec), { mode: 0o600 }); renameSync(this.f + '.new', this.f); this.seen() }
   /** 要退出了：还在复制、检查、试跑的都停下，临时的东西清掉 */
   quit() { this.off = true; this.ac.abort(); this.stop?.() }
   /** 现在该用的程序。第一次先用电脑上装的那个，留一份的事放到后台：系统要把新复制的程序查一遍，得好几秒 */
   async open() {
-    return Object.fromEntries(await Promise.all(this.ags.map(async (a) => {
+    // 按量计费的那个不留副本，直接用电脑上装的
+    const paid = Object.keys(AG).filter((a) => AG[a].paid).map((a) => [a, find(AG[a].cmd, this.path)])
+    return Object.fromEntries(paid.concat(await Promise.all(this.ags.map(async (a) => {
       const r = this.rec[a]; if (r) delete r.busy; if (r?.now && existsSync(r.now.bin) && AG[a].at(this.path).length) return [a, r.now.bin]
       delete this.rec[a]; return [a, (await installed(a, this.path, this.env))?.bin] // 你卸掉了，留着的也不用
-    })))
+    }))))
   }
   /** 留一份。复制过去跑不起来的（少见的装法）就不留，直接用电脑上那个 */
   async take(a, { bin, v }) {

@@ -14,6 +14,7 @@
 npm start        # 打包并打开
 npm run build    # 只打包，得到 build/moyyi.app
 npm test         # 核心测试，约 1 分钟；真的 claude、codex 程序 + 假模型，不花额度
+                 # 要连 Harness 一起测：TEST_HARNESS=<moyyi-harness 的 dist/bridge/main.js> npm test
 ```
 
 界面走一遍：`PW=<装了 playwright-core 的 package.json> EXE=<Chromium 程序> OUT=<截图文件夹> node test/ui.mjs chromium [场景名，可以写正则]`。这台电脑上 Playwright 的 WebKit 会卡住，用 Chromium。
@@ -24,7 +25,7 @@ npm test         # 核心测试，约 1 分钟；真的 claude、codex 程序 + 
 
 - **先画板，后代码。** 界面改动先在画板上调好，看过同意了再做进来。
 - **保持轻。** 不加依赖包，不加打包工具。能做成插件的就做成插件。
-- **不花钱。** 只用会员额度，不碰按量计费。用真模型试之前先问。
+- **不花钱。** 只用会员额度。唯一的例外是 Harness：默认关闭，只在用户选择它时才用，绝不自动换过去。用真模型试之前先问。
 - **不碰账号。** 登录只打开官方命令，密码由本人填。
 - **不能丢东西。** 改文件前留副本；存下来的格式变了，旧对话要照样打得开。
 - **这个仓库是公开的。** 不提交个人信息、对话记录、密钥和本机路径。推送、开 PR 之前先问。

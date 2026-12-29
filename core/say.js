@@ -1,5 +1,5 @@
 // 两家 Agent 共用的话和判断
-export const NAME = { claude: 'Claude Code', codex: 'Codex' }
+export const NAME = { claude: 'Claude Code', codex: 'Codex', harness: 'Harness' }
 
 // 下面两条只管卡片上怎么写，问不问不靠它
 const DELETE = /(^|[\s;&|(/\\'"`])(rm|rmdir|unlink|trash)(\s|$|['"`])|git\s+(rm|clean)\b|--?delete\b|unlinkSync|rmSync|rmdirSync|os\.(remove|unlink)|rmtree/
@@ -24,6 +24,6 @@ const HAND = /(?:^|\n)[ \t*`]*>>>[ \t]*(交给|叫用户)([\s\S]*)$/
 export function hand(x) {
   const m = HAND.exec(x); if (!m) return
   const o = { rest: x.slice(0, m.index).trimEnd() }; if (m[1] !== '交给') return o
-  const t = /^\s*(claude(?:\s*code)?|codex)\s*[:：,，]?\s*([\s\S]*)$/i.exec(m[2]); if (t) { o.to = /^codex/i.test(t[1]) ? 'codex' : 'claude'; o.ask = t[2].replace(/[\s*`]+$/, '').slice(0, 2000) }
+  const t = /^\s*(claude(?:\s*code)?|codex|harness)\s*[:：,，]?\s*([\s\S]*)$/i.exec(m[2]); if (t) { o.to = /^(codex|harness)/i.exec(t[1])?.[0].toLowerCase() ?? 'claude'; o.ask = t[2].replace(/[\s*`]+$/, '').slice(0, 2000) }
   return o
 }

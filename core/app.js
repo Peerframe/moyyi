@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join } from 'node:path'
-import { AG } from './agents.js'
+import { AG, FREE } from './agents.js'
 import { desk } from './desk.js'
 import { risk } from './risk.js'
 import { room } from './room.js'
@@ -19,6 +19,7 @@ const LEAD = /^(?:(?:然后|之后|最后|先|再|完了|[改做写弄]完(?:了
 const PASS = /^(?:检查|看看|看一下|看一眼|看|审|审查|复查|review|测试|测|验收|过一遍)\s*(?:一下|一遍|下)?$/i
 const ACTION = /^(?:检查|复查|核对|看|修|做|查|审|写|改|测|优化|分析|处理|解决|去掉|去除|去重)(?!的|过|成|为|到)/
 export const title = (text) => {
+  text = text.replace(/@harness\s*[，,：:]?\s*(?=\S)/i, '')
   const parts = text.trim().split(/[，。！？,.!?\n]/).map((part) => part.trim()).filter(Boolean)
   for (const [index, part] of parts.entries()) {
     const clause = index ? part.replace(/^(?:(?:然后|接着|之后|最后|再(?!现|次))\s*)+/, '') : part
@@ -39,7 +40,7 @@ export const title = (text) => {
 }
 const dir = (p) => { try { return statSync(p).isDirectory() } catch { return false } }, PERM = ['view', 'work', 'free']
 /** 设置里能选的。别的一概不收 */
-const SET = { perm: PERM, to: Object.keys(AG), look: ['auto', 'dark', 'light'], size: ['s', 'm', 'l'], send: ['enter', 'cmd'], limit: ['ask', 'swap', 'later'] }, TELL = { need: true, bad: true, plug: true, sound: false, dock: true }
+const SET = { perm: PERM, to: FREE, paid: ['off', 'on'], look: ['auto', 'dark', 'light'], size: ['s', 'm', 'l'], send: ['enter', 'cmd'], limit: ['ask', 'swap', 'later'] }, TELL = { need: true, bad: true, plug: true, sound: false, dock: true }
 const V = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const PIC = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }, TYPE = Object.fromEntries(Object.entries(PIC).map(([t, e]) => [e, t]))
 
@@ -57,7 +58,7 @@ export class App {
   constructor({ store, emit, bins, env, plugs, keep }) {
     Object.assign(this, { store, emit, bins, env, plugs, keep, since: new Map(), agents: {}, out: {}, left: {}, runs: new Map(), snaps: new Map(), dirty: new Map(), n: 0 })
     store.told = (why) => emit({ e: 'disk', why }); this.space = new Space(store, emit)
-    this.set = { ws: [], perm: 'work', to: 'claude', model: '', look: 'auto', size: 'm', send: 'enter', limit: 'ask', ...store.read('settings.json', {}) }; this.set.tell = { ...TELL, ...this.set.tell }
+    this.set = { ws: [], perm: 'work', to: 'claude', model: '', look: 'auto', size: 'm', send: 'enter', limit: 'ask', paid: 'off', ...store.read('settings.json', {}) }; this.set.tell = { ...TELL, ...this.set.tell }
     this.here = store.read('here.json', {}); this.chats = new Map(store.chats().sort((a, b) => b.at - a.at).map((c) => [c.id, c]))
     // 只有 Claude Code 那时存的对话，换成现在的写法
     for (const c of this.chats.values()) { if (c.sid) c.who = { claude: { sid: c.sid, at: c.items.findLast((z) => z.k === 'ag')?.id, model: c.model } }; c.who ??= {}; delete c.sid; delete c.model }
@@ -94,7 +95,7 @@ export class App {
     const c = m.id && this.chats.get(m.id)
     switch (m.c) {
       case 'hello': this.all(); return this.look()
-      case 'look': { const was = `${this.lost}`; if (`${this.miss()}` !== was) this.emit({ e: 'miss', list: this.lost }) } return m.back && Object.values(this.agents).every((a) => !a.found || a.login) ? this.fresh() : this.look()
+      case 'look': { const was = `${this.lost}`; if (`${this.miss()}` !== was) this.emit({ e: 'miss', list: this.lost }) } return m.back && FREE.every((a) => !this.agents[a]?.found || this.agents[a].login) ? this.fresh() : this.look()
       case 'open': return c && this.whole(c)
       case 'send': return this.send(m)
       case 'again': return c && this.again(c)
@@ -252,7 +253,7 @@ export class App {
   async send({ id, ws, text, perm, att, to, team, same, notes: said }) {
     text = String(text ?? '').trim(); att = (Array.isArray(att) ? att : []).filter((a) => a.path ? isAbsolute(a.path) && existsSync(a.path) : PIC[a.type] && /^[\w+/]+=*$/.test(a.data)).slice(0, 10); said = noted(said); if (!text && !att.length && !said.length) return
     await this.runs.get(id)?.closing
-    let c = this.chats.get(id); to = AG[to] ? to : c?.to ?? this.set.to; team = Array.isArray(team) ? [...new Set([to, ...team])].filter((a) => AG[a]) : []
+    let c = this.chats.get(id); to = AG[to] ? to : c?.to ?? this.set.to; team = Array.isArray(team) ? [...new Set([to, ...team])].filter((a) => AG[a] && (!AG[a].paid || this.set.paid === 'on')) : []
     const made = !c; if (made) { if (id || !this.set.ws.includes(ws)) return; c = { id: randomUUID(), ws, t: title(text || att[0]?.n || '图片'), at: Date.now(), items: [], who: {} } }
     // 图片存不进去就到这里为止，别的都还没动
     const me = { k: 'me', x: text, ...(said.length && { notes: said }) }; if (att.length) me.att = att.map((a, i) => { if (a.path) return { n: basename(a.path), path: a.path }; const f = `${Date.now().toString(36)}${this.n++}-${i}.${PIC[a.type]}`; this.store.pic(c.id, f, Buffer.from(a.data, 'base64')); return { n: String(a.n || '图片').slice(0, 80), f } })
@@ -284,7 +285,7 @@ export class App {
 
   /* 额度用完 */
   /** 还有谁能接着做：装好了、登录了、走会员，而且自己也没用完 */
-  spare(a) { return Object.keys(AG).find((x) => x !== a && this.bins[x] && this.agents[x]?.login !== false && this.agents[x]?.how !== 'key' && !(this.out[x] > Date.now() / 1000)) }
+  spare(a) { return FREE.find((x) => x !== a && this.bins[x] && this.agents[x]?.login !== false && this.agents[x]?.how !== 'key' && !(this.out[x] > Date.now() / 1000)) }
   /** 换一个接着做。做到哪了、改过什么一起带过去，原本归它的后面几步也换人 */
   async swap(c, perm) {
     await this.runs.get(c.id)?.closing; const z = c.items.at(-1); if (z?.err?.kind !== 'limit' || this.runs.has(c.id)) return
@@ -347,6 +348,7 @@ export class App {
   start(c, who, perm = this.perm(c), { text, pics }, lost = false) {
     const n = NAME[who]
     if (!dir(c.ws)) return this.fail(c, who, { kind: 'ws', x: '找不到工作区', more: `${c.ws}\n文件夹可能已移动或重命名。` })
+    if (AG[who].paid && this.set.paid !== 'on') return this.fail(c, who, { kind: 'none', x: `${n} 未启用`, more: '它按量计费，可以在设置的 Agent 中启用。' })
     if (!this.bins[who]) return this.fail(c, who, { kind: 'none', x: `未安装 ${n}`, more: '安装后请重新打开 moyyi。' })
     if (this.agents[who]?.how === 'key') return this.fail(c, who, { kind: 'login', x: `${n} 当前使用按量计费的密钥`, key: 1 })
     const steps = new Map(), snap = perm === 'view' ? undefined : this.snap(c.ws), ready = snap?.before(), segs = new Set(), w = c.who[who] ??= {}; if (lost) { delete w.sid; delete w.at }
@@ -356,6 +358,8 @@ export class App {
     const run = AG[who].run({ bin: this.bins[who], cwd: c.ws, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: this.set.model, ready, before, desk: tools?.at }, {
       quota: (l) => { this.left[who] = { at: Date.now(), l: l.map((x) => ({ ...x, p: Math.max(0, Math.round(x.p)) })) }; this.seen() },
       sid: (s) => { w.sid = s }, model: (m) => { w.model = m; this.emit({ e: 'model', id: c.id, a: who, model: m }) },
+      // 按量计费的，记下这一段请求了几次
+      used: (n, max) => { const z = run.cur, rest = [...run.bill].reduce((s, [y, k]) => y === z ? s : s + k, 0); run.bill.set(z, n - rest); z.use = { n: n - rest, max }; this.item(c, z) },
       block: () => { seen(); run.cur.parts.push({ x: '' }); this.item(c, run.cur) },
       text: (d) => { const l = run.cur.parts; if (l.at(-1)?.x === undefined || l.at(-1).kind) l.push({ x: '' }); l.at(-1).x += d; this.item(c, run.cur) },
       step: (id, s) => { if (steps.has(id)) return; seen(); const p = { ...s, on: 1, at: Date.now() }; if (s.kind === 'app') { p.app = s.x; tools?.all.then((l) => { p.x = l.find((t) => t.n === s.x)?.t ?? s.x; this.item(c, run.cur) }) } steps.set(id, { p, z: run.cur }); run.cur.parts.push(p); this.item(c, run.cur) },
@@ -377,7 +381,7 @@ export class App {
         this.rest(z); z.asks = []; this.item(c, z); run.closing = this.changed(c, [...segs], snap, ready, steps, run.began).then(() => this.finish(c, run, z, perm, lost, err))
       },
     })
-    const stop = run.stop; Object.assign(run, { a: who, tools, steps, perm, snap, began: Date.now(), gated: new Set(), skip: new Set(), held: new Map(), mine: new Map(), nod: new Map(), stop: () => { run.stopped = true; stop() } })
+    const stop = run.stop; Object.assign(run, { a: who, tools, steps, perm, snap, began: Date.now(), bill: new Map(), gated: new Set(), skip: new Set(), held: new Map(), mine: new Map(), nod: new Map(), stop: () => { run.stopped = true; stop() } })
     this.runs.set(c.id, run); run.cur = this.turn(c, who); this.list(c)
   }
   /** 每个文件夹留一份文件状态反复用；两段对话同时在一个文件夹里做时，后来的另开一份 */

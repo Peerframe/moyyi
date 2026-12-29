@@ -1,5 +1,7 @@
 'use strict'
-const WHO = { claude: 'Claude Code', codex: 'Codex' }
+const WHO = { claude: 'Claude Code', codex: 'Codex', harness: 'Harness' }
+/** 按量计费的。只有选了它，或者写了 @Harness 才会用 */
+const PAID = ['harness'], FREE = Object.keys(WHO).filter((a) => !PAID.includes(a))
 /** 话里叫了谁来做事，按先后排。光是提到名字不算，比如“把 README 里的 Codex 改成大写” */
 function called(t) {
   const verb = '来|先|再|去|你|帮|接着|继续|负责|检查|复查|核对|看|修|做|查|审|写|改|测', out = []
@@ -7,5 +9,6 @@ function called(t) {
     const m = new RegExp(`(?:@|让|叫|请|给|由|找|换|麻烦)\\s*${n}(?![\\w-])|(?<![\\w-])${n}\\s*(?:${verb})(?!的|过|成|为|到)|(?:^|[。！？!?；;\\n])\\s*${n}\\s*[，,：:]`, 'i').exec(t)
     if (m) out.push([a, m.index])
   }
+  const at = /@harness(?![\w-])/i.exec(t); if (at) out.push(['harness', at.index])
   return out.sort((x, y) => x[1] - y[1]).map(([a]) => a)
 }

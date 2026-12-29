@@ -22,6 +22,7 @@ function agentCard(a) {
   const g = S.agents[a], bt = (t, f, pr) => h('button', { type: 'button', class: 'bt' + (pr ? ' pr' : ''), onclick: f }, t), login = (t, pr) => bt(t, () => post({ c: 'login', a }), pr), n = g?.n ? ` ${g.n} 个插件的` : '', u = g?.up, turn = (to) => () => post({ c: 'turn', a, to })
   const head = (x, ...b) => h('div', { class: 'ah' }, h('i', { class: 'd d-' + a }), h('span', null, x), b), card = (...k) => [h('h2', null, WHO[a]), h('div', { class: 'gc' }, k)]
   if (!g) return card(head('正在检测')); if (!g.found) return card(head('未安装，安装后请重新打开 moyyi'))
+  if (g.how === 'paid') return card(head(g.login ? '已设置，按量计费' : '尚未设置模型，请按 moyyi-harness 的说明设置'), g.login ? [line('启用', '使用 API 密钥，会产生费用。仅在选择它或输入 @Harness 时使用', flip('启用 Harness', S.set.paid === 'on', (v) => pickSet('paid', v ? 'on' : 'off'))), line('模型', null, h('span', { class: 'sz' }, g.model ?? '未知')), line('每轮上限', '达到后停止，由你决定是否继续', h('span', { class: 'sz' }, `${g.max} 次请求`))] : null)
   if (g.how === 'key' || g.login === false) return card(head(g.login === false ? '未登录' : '当前为按量计费的密钥，不可用', login('登录', 1)), line(`版本 ${g.version ?? '未知'}`))
   const v = g.busy ? [`发现新版本 ${g.busy}，正在进行${n}兼容测试，不影响使用`]
     : u?.bad ? [`新版本 ${u.v} 与插件“${u.bad.map((b) => b.t).join('”“')}”不兼容：${u.bad[0].why}`, bt('修复插件', () => mend(a))] : u?.why ? [`新版本 ${u.v} 暂不兼容：${u.why}`]
@@ -35,7 +36,7 @@ const PAGES = {
     h('h2', null, '显示'), h('div', { class: 'gc' }, line('文字大小', '用于对话内容', seg('文字大小', [['s', '小'], ['m', '标准'], ['l', '大']], S.set.size ?? 'm', (k) => pickSet('size', k)))),
     h('h2', null, '新对话'), h('p', null, '新对话的默认设置，之后可以在对话中单独更改。'), radio('权限', PERM, S.set.perm, (k) => pickSet('perm', k)),
     h('h2', null, '输入'), h('div', { class: 'gc' }, line('发送消息', S.set.send === 'cmd' ? '按回车换行' : '按 Shift 加回车换行', seg('发送消息', [['enter', '回车'], ['cmd', '⌘ 回车']], S.set.send ?? 'enter', (k) => pickSet('send', k))))],
-  agent: () => [Object.keys(WHO).map(agentCard), h('h2', null, '额度用完时'), radio('额度用完时', LIMIT, S.set.limit ?? 'ask', (k) => pickSet('limit', k)), h('p', { class: 'fo0' }, '只使用会员额度，不使用按量计费的密钥。新版本通过插件兼容测试后才能更新。')],
+  agent: () => [[...FREE, ...PAID.filter((a) => S.agents[a]?.found)].map(agentCard), h('h2', null, '额度用完时'), radio('额度用完时', LIMIT, S.set.limit ?? 'ask', (k) => pickSet('limit', k)), h('p', { class: 'fo0' }, 'Claude Code 和 Codex 只使用会员额度，用完后不会改用按量计费的 Agent。新版本通过插件兼容测试后才能更新。')],
   bell: () => { const T = S.set.tell ?? {}, sw = (k, t, x) => line(t, x, flip(t, T[k], (v) => { S.set.tell = { ...T, [k]: v }; post({ c: 'set', tell: { [k]: v } }); draw() })), n = S.notif
     return [h('h2', null, '通知'), h('p', null, 'moyyi 不在前台时显示。'), h('div', { class: 'gc' }, sw('need', '需要处理', '请求批准、等待确认或已回复'), sw('bad', '运行失败', '出错或额度用完'), sw('plug', '插件提醒', '由已启用的插件发出'), sw('sound', '声音')), h('h2', null, 'Dock'), h('div', { class: 'gc' }, sw('dock', '角标', '显示待处理的数量')),
       h('h2', null, '系统权限'), h('div', { class: 'gc' }, line('macOS 通知', { on: '已允许', off: '未允许，请在系统设置中打开', ask: '尚未请求' }[n] ?? '正在检测', n === 'ask' ? h('button', { class: 'bt pr', onclick: () => post({ c: 'notif', do: 'ask' }) }, '允许通知') : h('button', { class: 'bt', onclick: () => post({ c: 'notif', do: 'open' }) }, '打开系统设置')))] },

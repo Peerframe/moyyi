@@ -4,7 +4,7 @@ import { codexHome, fakeServer } from '../core/fake.js'
 
 const GOOD = "export async function before(step, moyyi) { moyyi.state.n = (moyyi.state.n ?? 0) + 1 }\n", BAD = 'export async function before(step) { nope() }\n'
 /** 按用户说的话决定下一步。n 是这一轮已经用过几次工具。 */
-function plan(whole, n, all, ws, cfg, who) {
+export function plan(whole, n, all, ws, cfg, who) {
   // 接力时你的话前后会带上规矩和前情，这里只看真正要做的那句
   const relay = /<relay>/.test(whole), said = whole.replace(/<(relay|plugin)>[\s\S]*?<\/\1>/g, '').replace(/^[\s\S]*<\/earlier>/, '').trim()
   const sh = (command, say = '') => ({ say, tool: ['Bash', { command, description: '测试' }] })

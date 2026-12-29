@@ -2,7 +2,7 @@
 /* 跟外面说话：窗口里走 WebKit，测试时走 window.moyyiSend */
 const post = (m) => (window.webkit?.messageHandlers?.moyyi ? window.webkit.messageHandlers.moyyi.postMessage(JSON.stringify(m)) : window.moyyiSend?.(JSON.stringify(m)))
 
-const S = { all: false, set: { ws: [], perm: 'work', to: 'claude', model: '', look: 'auto', size: 'm', send: 'enter', limit: 'ask', tell: {} }, chats: new Map(), items: new Map(), model: new Map(), agents: {}, plugs: [], goods: [], tips: [], pin: {}, v: 'new', cur: null, ws: null, draft: {}, att: {}, pics: new Map(), name: null, sure: false, over: false, menu: null, side: true, file: false, span: 'job', fold: {}, more: {}, ex: {}, new: new Set(), no: null, find: null, big: null, W: innerWidth, miss: [], shut: [], at: {}, edit: null, dlg: null, perm: null, notes: {}, note: null, hit: null, tab: 'diff', pl: null, pg: null, row: null, oops: null, held: {} }
+const S = { all: false, set: { ws: [], perm: 'work', to: 'claude', model: '', look: 'auto', size: 'm', send: 'enter', limit: 'ask', paid: 'off', tell: {} }, chats: new Map(), items: new Map(), model: new Map(), agents: {}, plugs: [], goods: [], tips: [], pin: {}, v: 'new', cur: null, ws: null, draft: {}, att: {}, pics: new Map(), name: null, sure: false, over: false, menu: null, side: true, file: false, span: 'job', fold: {}, more: {}, ex: {}, new: new Set(), no: null, find: null, big: null, W: innerWidth, miss: [], shut: [], at: {}, edit: null, dlg: null, perm: null, notes: {}, note: null, hit: null, tab: 'diff', pl: null, pg: null, row: null, oops: null, held: {} }
 const PERM = [['view', '仅可查看', '只读取，不修改文件'], ['work', '工作区内修改', '超出工作区或删除文件前会询问'], ['free', '完全权限', '不再询问，直接执行']]
 const MODEL = [['', '默认'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']]
 const LOOK = [['auto', '跟随系统'], ['dark', '深色'], ['light', '浅色']]
@@ -26,12 +26,14 @@ const key = () => S.v === 'talk' ? S.cur : 'new'
 const atts = () => S.att[key()] ?? []
 /** 这句话归谁做，排在前面的先来。看话里点的名；没点就看你选的，或者接着上次的接力 */
 function crew(c = chat()) {
-  const said = called(S.draft[key()] ?? '')
+  const said = called(S.draft[key()] ?? '').filter(open1)
   if (c?.run) return [...new Set([c.a, ...c.team ?? [], ...said])]
-  if (S.pin[key()]) return S.pin[key()]
+  if (S.pin[key()]?.every(open1)) return S.pin[key()]
   if (said.length > 1) return said
-  return c?.team ? [...new Set([...said, ...c.team])] : [said[0] ?? c?.to ?? S.set.to]
+  return c?.team?.every(open1) ? [...new Set([...said, ...c.team])] : [said[0] ?? (open1(c?.to) ? c?.to : undefined) ?? S.set.to]
 }
+/** 按量计费的要先在设置里启用，才会出现在能选的里面 */
+const open1 = (a) => !PAID.includes(a) || S.set.paid === 'on', able = () => Object.keys(WHO).filter(open1)
 /** 交接那一行是说给 moyyi 听的，边写边藏起来 */
 const quiet = (x) => x.replace(/(?:^|\n)[ \t*`]*(?:>>>[ \t]*(?:交给|叫用户|$)[\s\S]*|>{1,2})$/, '')
 const link = (url) => post({ c: 'link', url }), MD = new WeakMap()
@@ -102,7 +104,7 @@ function item(c, z) {
   }
   if (z.k === 'ho') return pass(z)
   const said = mainText(z), steps = z.parts.filter((p) => p !== said && p.kind !== 'quiet' && (p.kind || p.x.trim())), on = z.parts.findLast((p) => p.on && p.kind !== 'quiet'), op = !!S.ex[z.id], sum = summary(z), t = said && told(said, !!z.live), card = holds(c, z)
-  return h('article', { key: z.id, class: 'ag' }, h('div', { class: 'wh' }, h('i', { class: 'd d-' + (z.a ?? 'claude') }), WHO[z.a ?? 'claude'], z.live || z.ms < 1000 ? null : h('small', null, time(z.ms)), t?.c),
+  return h('article', { key: z.id, class: 'ag' }, h('div', { class: 'wh' }, h('i', { class: 'd d-' + (z.a ?? 'claude') }), WHO[z.a ?? 'claude'], z.live || z.ms < 1000 ? null : h('small', null, time(z.ms)), z.use ? h('small', { title: `按量计费，每轮最多 ${z.use.max} 次` }, `${z.use.n} 次请求`) : null, t?.c),
     t?.v,
     z.live && !z.asks.length ? h('div', { class: 'lv' }, h('i', { class: 'sp' }), h('span', null, on ? doing(on) : said ? '正在思考下一步' : '正在思考'), h('small', { 'data-t': z.since - z.ms }, time(z.ms + Date.now() - z.since))) : null,
     z.part ? h('div', { class: 'ps2' }, '文件夹过大，无法列出由命令修改的文件。') : null,
@@ -133,29 +135,29 @@ function step(z, p, i) {
 /** 能不能马上用：装好了、登录了、走会员 */
 const ready = (a) => { const g = S.agents[a]; return !!g?.found && g.login !== false && g.how !== 'key' }
 /** 额度用完时，还有谁能接着做 */
-const spare = (a) => Object.keys(WHO).find((x) => x !== a && ready(x) && !(S.agents[x].out > Date.now() / 1000))
+const spare = (a) => FREE.find((x) => x !== a && ready(x) && !(S.agents[x].out > Date.now() / 1000))
 /** 插件弹的提醒，点一下就收起来 */
 const tips = () => S.tips.length ? h('div', { key: 'tp', class: 'tp', role: 'status' }, S.tips.slice(-3).map((x) => h('button', { key: 't' + x.n, title: '点击关闭', onclick: () => { S.tips = S.tips.filter((y) => y !== x); draw() } }, h('b', null, x.x), h('small', null, x.t)))) : null
 const plugOf = (c) => c?.plug && S.plugs.find((p) => p.id === c.plug)
 
 /** 额度还剩多少，做事时顺带收到的。过了三小时，或者那一段已经过去，就不算数了 */
 const left = (a) => { const q = S.agents[a]?.left, l = q && Date.now() - q.at < 108e5 ? q.l.filter((x) => !(x.at * 1000 < Date.now())) : []; return l.length ? l : undefined }
-const state = (a) => { const g = S.agents[a]; return !g ? '' : !g.found ? '未安装' : g.how === 'key' ? '按量计费，不可用' : g.login === false ? '未登录' : g.out > Date.now() / 1000 ? `${clock(g.out)} 恢复` : left(a) ? `剩余 ${Math.min(...left(a).map((x) => x.p))}%` : '会员' }
+const state = (a) => { const g = S.agents[a]; return !g ? '' : !g.found ? '未安装' : g.how === 'paid' ? g.login ? '按量计费' : '尚未设置模型' : g.how === 'key' ? '按量计费，不可用' : g.login === false ? '未登录' : g.out > Date.now() / 1000 ? `${clock(g.out)} 恢复` : left(a) ? `剩余 ${Math.min(...left(a).map((x) => x.p))}%` : '会员' }
 /** 选谁来做。Claude Code 还能选模型；点两个名字接力是在话里说的 */
 function whoMenu(c, list) {
-  const at = S.menu === 'at', on = at || (S.menu === 'who' && !c?.run), one = list.length === 1, a = list[0], mod = a === 'claude' && S.set.model ? MODEL.find((m) => m[0] === S.set.model)?.[1] : nice(S.model.get(c?.id)?.[a]), all = Object.keys(WHO)
+  const at = S.menu === 'at', on = at || (S.menu === 'who' && !c?.run), one = list.length === 1, a = list[0], mod = a === 'claude' && S.set.model ? MODEL.find((m) => m[0] === S.set.model)?.[1] : nice(S.model.get(c?.id)?.[a]), all = able()
   return h('div', { class: 'pw' }, h('button', { type: 'button', class: 'ob', 'aria-expanded': String(on), 'aria-label': '选择 Agent', disabled: !!c?.run, title: c?.run ? '本轮结束后可更改' : one ? undefined : '按此顺序接力', onclick: () => { S.menu = on ? null : 'who'; draw() } }, list.map((x, i) => [i ? h('span', { class: 'ar', 'aria-hidden': 'true' }, '→') : null, h('i', { class: 'd d-' + x }), h('span', null, WHO[x])]), one && mod ? h('small', { class: 'md2' }, mod) : null, h('i', { class: 'ch' }, ic('down', 14))),
     on ? h('div', { class: 'po' }, (at ? names(list) : all).map((x) => at ? h('button', { type: 'button', class: 'mi', onclick: () => mention(x) }, h('i', { class: 'd d-' + x }), h('span', null, WHO[x]), h('small', null, state(x))) : whoRow(x, list, c)), at ? null : h('p', { class: 'po0' }, one ? '点 + 可以安排接力' : '按数字顺序接力'),
       !at && one && a === 'claude' ? h('div', { class: 'mr', role: 'group', 'aria-label': '模型' }, MODEL.map(([k, t]) => h('button', { type: 'button', class: 'mc' + (k === S.set.model ? ' on' : ''), 'aria-pressed': String(k === S.set.model), onclick: () => { S.menu = null; post({ c: 'set', model: k }); draw() } }, t))) : null) : null)
 }
 /** 一行一个：点名字就只用它，点右边的圈排接力的顺序 */
 function whoRow(x, list, c) {
-  const i = list.indexOf(x), one = list.length === 1, l = left(x), p = l && Math.min(...l.map((y) => y.p)), low = l?.find((y) => y.p === p), set = (n) => { S.pin[key()] = n; if (!c) { S.set.to = n[0]; post({ c: 'set', to: n[0] }) } draw() }
+  const i = list.indexOf(x), one = list.length === 1, l = left(x), p = l && Math.min(...l.map((y) => y.p)), low = l?.find((y) => y.p === p), set = (n) => { S.pin[key()] = n; if (!c && FREE.includes(n[0])) { S.set.to = n[0]; post({ c: 'set', to: n[0] }) } draw() }
   return h('div', { key: x, class: 'mi2' + (i >= 0 ? ' on' : '') }, h('button', { type: 'button', class: 'mi', onclick: () => pick(x, c) }, h('i', { class: 'd d-' + x }), h('span', null, WHO[x], l ? h('span', { class: 'qt' + (p < 20 ? ' lo' : '') }, h('u', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, p)}%` })), `剩余 ${p}%${p < 20 ? `，${clock(low.at)} 恢复` : ''}`) : h('small', null, state(x)))),
     h('button', { type: 'button', class: 'od' + (i < 0 ? ' n' : ''), disabled: one && i === 0, 'aria-label': i < 0 ? `${WHO[x]}，加入接力` : one ? `使用 ${WHO[x]}` : `${WHO[x]}，第 ${i + 1} 个，移出接力`, title: i < 0 ? '加入接力' : one ? undefined : '移出接力', onclick: () => set(i < 0 ? [...list, x] : list.filter((y) => y !== x)) }, i < 0 ? ic('plus', 12) : one ? ic('check', 12) : i + 1))
 }
-const names = (list) => Object.keys(WHO).sort((x, y) => (x === list[0]) - (y === list[0]))
-function pick(a, c) { S.pin[key()] = [a]; if (!c) { S.set.to = a; post({ c: 'set', to: a }) } S.menu = a === 'claude' ? 'who' : null; draw(); if (a !== 'claude') focus() }
+const names = (list) => able().sort((x, y) => (x === list[0]) - (y === list[0]))
+function pick(a, c) { S.pin[key()] = [a]; if (!c && FREE.includes(a)) { S.set.to = a; post({ c: 'set', to: a }) } S.menu = a === 'claude' ? 'who' : null; draw(); if (a !== 'claude') focus() }
 function mention(a) { S.draft[key()] = (S.draft[key()] ?? '').replace(/@$/, '') + `@${WHO[a]} `; S.menu = null; draw(); focus() }
 
 /** 正在做的时候不能换：显示的一定是这一轮真正在用的 */
@@ -186,7 +188,7 @@ const jobs = () => [...new Set((S.items.get(chat()?.id) ?? []).filter((z) => sti
 const files = (job) => { const out = new Map(); for (const z of S.items.get(chat()?.id) ?? []) if (!job || z.job === job) for (const f of still(z)) { const o = out.get(f.p); if (o) { o.add += f.add; o.del += f.del; o.gone = f.gone; o.by = o.by && f.by; o.bin = f.bin; o.h = [...o.h, ['@', ''], ...f.h] } else out.set(f.p, { ...f }) } return [...out.values()].reverse() }
 
 /** 还不能用的 Agent，在新对话页说一句 */
-function agentRow(a) { const g = S.agents[a]; return h('div', { class: 'rw' }, h('div', { class: 'a' }, h('b', null, h('i', { class: 'd d-' + a }), WHO[a]), h('p', null, !g.found ? '未安装，安装后请重新打开 moyyi' : g.login === false ? '未登录' : '当前为按量计费的密钥，不可用')), g.found ? h('button', { class: 'bt', onclick: () => post({ c: 'login', a }) }, '登录') : null) }
+function agentRow(a) { const g = S.agents[a]; return h('div', { class: 'rw' }, h('div', { class: 'a' }, h('b', null, h('i', { class: 'd d-' + a }), WHO[a]), h('p', null, !g.found ? '未安装，安装后请重新打开 moyyi' : g.how === 'paid' ? '尚未设置模型' : g.login === false ? '未登录' : '当前为按量计费的密钥，不可用')), g.found && g.how !== 'paid' ? h('button', { class: 'bt', onclick: () => post({ c: 'login', a }) }, '登录') : null) }
 /** 新版和插件合不来，去把插件改好 */
 function mend(a) { const g = S.agents[a], u = g.up, p = u.bad[0], q = S.plugs.find((x) => x.id === p.id); post({ c: 'plug', do: 'fix', p: p.id, why: `${WHO[a]} 出了新版 ${u.v}，试的时候${p.why}。现在的 ${g.version} 里是好的，改完两个版本都要能用` }); if (q?.chat) open(q.chat) }
 

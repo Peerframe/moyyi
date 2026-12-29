@@ -1,0 +1,103 @@
+import { spawn } from 'node:child_process'
+import { relative, resolve } from 'node:path'
+import { NC } from './desk.js'
+import { risk } from './risk.js'
+import { inside, justReads, kin } from './safe.js'
+import { cmdTitle, NOTE } from './say.js'
+import { ask, cap, lines, version } from './util.js'
+
+const near = (p, cwd) => { const r = relative(cwd, resolve(cwd, p ?? '')) || '.'; return r.startsWith('..') ? p : r }
+
+/** 一次工具调用 → 一行人能看懂的话 */
+export function toStep(name, a, cwd) {
+  switch (name) {
+    case 'shell': return { kind: 'run', x: String(a.command ?? '') }
+    case 'read': case 'read_document': case 'list': return { kind: 'read', x: near(a.path, cwd) }
+    case 'search': return { kind: 'find', x: String(a.query ?? '') }
+    case 'create': case 'edit': return { kind: 'edit', x: near(a.path, cwd) }
+    case 'undo': return { kind: 'edit', x: '恢复上一次的改动' }
+    case 'web_fetch': return { kind: 'web', x: String(a.url ?? '') }
+    case 'web_search': return { kind: 'web', x: String(a.query ?? '') }
+    case 'agent': return { kind: 'help', x: String(a.description ?? a.task ?? '') }
+    case 'todo_write': case 'read_tool_output': case 'shell_output': case 'shell_stop': return { kind: 'quiet', x: '' }
+    default: return name.startsWith('mcp__moyyi__') ? { kind: 'app', x: name.slice(12) } : { kind: 'other', x: name.replace(/^mcp__/, '').replace(/__/g, ' ') }
+  }
+}
+
+/** 改文件的参数 → 一段段加减行。收尾时会换成前后真正比出来的 */
+function toFile(name, a, cwd) {
+  if (typeof a.path !== 'string') return; const row = (c, t) => String(t ?? '').replace(/\n$/, '').split('\n').map((l) => [c, l]), h = name === 'create' ? row('+', a.text) : [...row('-', a.oldText), ...row('+', a.newText)]
+  return { p: near(a.path, cwd), ...(name === 'create' && { made: 1 }), add: h.filter((l) => l[0] === '+').length, del: h.filter((l) => l[0] === '-').length, h: h.length > 600 ? [...h.slice(0, 600), ['@', `其余 ${h.length - 600} 行未显示`]] : h }
+}
+
+function toError(m, max) {
+  const x = { setup: '尚未设置模型', auth: '的密钥无效', balance: '的账户余额不足', busy: '的模型服务繁忙' }[m.code]
+  if (m.code === 'lost') return { kind: 'lost', x: '找不到之前的对话' }
+  if (m.code === 'limit') return { kind: 'other', x: `Harness 已达到本轮上限（${max} 次请求）`, more: '发送消息即可继续，会产生新的费用。' }
+  return { kind: 'other', x: `Harness ${x ?? '未能完成'}`, more: m.code === 'setup' ? '请按 moyyi-harness 的说明设置模型和密钥。' : x ? undefined : m.detail && cap(m.detail, 1200) }
+}
+
+/**
+ * 让 moyyi 自己的内核干一轮活。用法和 runClaude 一样，里面走的是 moyyi-harness serve：一行一条 JSON 来回说。
+ * 它按量计费，一轮最多请求几次写在它自己的设置里。每次改文件、跑命令都会先问这里：该放行的替你放行，别的问你。
+ */
+export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready, before, desk }, on) {
+  const p = spawn(bin, ['serve'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
+  let err = '', error, over = false, stopped = false, sent = false, said = 0, n = 0, max = 0, used = 0; const ids = new Map(), calls = new Map(), asks = new Set()
+  const post = (o) => { if (!over) p.stdin.write(JSON.stringify(o) + '\n') }, kill = (sig) => { try { process.kill(-p.pid, sig) } catch {} }
+  const end = () => { if (over) return; on.end(stopped ? undefined : error); over = true; p.stdin.end(); setTimeout(kill, 4000, 'SIGTERM').unref(); setTimeout(kill, 8000, 'SIGKILL').unref() }
+  const id = (k) => { if (!ids.has(k)) ids.set(k, `h${++n}`); return ids.get(k) }
+  const blind = (t, l = []) => l.length ? `${t}\n\n（用户还附了 ${l.length} 张图片，你看不到图片。需要时直接告诉他。）` : t
+  const answer = (k, ok) => { if (asks.delete(k)) post({ type: 'answer', id: k, allow: ok }) }
+
+  /** 这一步要不要问你。返回 undefined 是替你放行了，不然就是卡片上的字 */
+  function toAsk(m) {
+    const d = m.detail; if (perm === 'free' || m.tool === 'shell_stop') return
+    if (m.tool === 'shell') { const x = String(d.command ?? ''), at = resolve(cwd, String(d.cwd ?? '.')); return justReads(x, at, cwd) ? undefined : { t: cmdTitle(x), code: x, risk: risk(x), may: kin(x, at, cwd) } }
+    if (typeof d.path === 'string') { const f = resolve(cwd, d.path), out = !inside(f, cwd), gone = d.after === null; return out || gone || /^\.(git|codex|agents|claude)(\/|$)/i.test(relative(cwd, f)) ? { t: out ? '请求修改工作区外的文件' : gone ? '请求删除文件' : '请求修改文件', code: `${gone ? '删除' : '修改'} ${near(d.path, cwd)}` } : undefined }
+    return { t: `请求使用 ${m.tool.replace(/^mcp__/, '').replace(/__/g, ' ')}`, note: undefined, code: cap(JSON.stringify(d, null, 1), 2000) }
+  }
+  async function asked(m) {
+    asks.add(m.id); const tool = id(m.call), run = m.tool === 'shell', edit = typeof m.detail.path === 'string'
+    if (before && (run || edit)) {
+      const no = await before({ kind: run ? 'run' : 'edit', files: edit ? [resolve(cwd, m.detail.path)] : [], command: run ? String(m.detail.command ?? '') : undefined }, tool); if (over || !asks.has(m.id)) return
+      if (no) { answer(m.id, false); return void api.say(no) }
+    }
+    const a = toAsk(m); if (!a) return answer(m.id, true); on.ask(m.id, tool, a)
+  }
+  function got(m) {
+    if (over) return
+    switch (m.type) {
+      case 'ready': max = m.limit; on.sid(m.session); on.model(m.model); break
+      case 'block': on.block(); break
+      case 'text': on.text(m.text); break
+      case 'tool': calls.set(m.id, m); on.step(id(m.id), toStep(m.name, m.args, cwd)); break
+      case 'result': { const c = calls.get(m.id), bad = m.status !== 'succeeded', f = !bad && /^(create|edit)$/.test(c?.name) && toFile(c.name, c.args, cwd); let out = m.text; if (c?.name === 'shell') try { out = JSON.parse(out).output ?? out } catch {} on.result(id(m.id), { out: cap(out, 4000), bad, files: f ? [f] : [] }); break }
+      case 'ask': asked(m); break
+      case 'unask': if (asks.delete(m.id)) on.unask(m.id); break
+      case 'usage': used = m.requests; on.used?.(m.requests, max); break
+      case 'done': // 刚好做完时又补了话，它会另起一轮，等下一个 done
+        if (m.outcome === 'completed' && m.heard < said && !stopped) break
+        error = m.outcome === 'failed' ? toError(m, max) : m.outcome === 'completed' && max && used >= max ? toError({ code: 'limit' }, max) : undefined; end()
+    }
+  }
+  lines(p.stdout, got); p.stderr.on('data', (d) => { err = (err + d).slice(-2000) }); p.stdin.on('error', () => {})
+  const fail = (more) => { if (over) return; error = { kind: 'other', x: 'Harness 未能完成', more }; end(); kill('SIGTERM') }
+  p.on('error', (e) => fail(e.message)); p.on('exit', (c) => fail(err || `程序意外退出（${c}）`))
+  Promise.resolve(ready).then(() => { if (over || stopped) return; sent = true; post({ type: 'start', workspace: cwd, permission: perm, text: blind(text, pics), note: NOTE, ...(resume && { resume }), ...(desk && { tools: NC(desk) }) }) })
+
+  const api = {
+    say: (t, l) => { if (over || stopped || !sent) return false; said++; post({ type: 'say', text: blind(t, l) }); return true },
+    answer,
+    stop: () => { if (over || stopped) return; stopped = true; if (!sent) { end(); return kill('SIGTERM') } post({ type: 'stop' }); setTimeout(() => { if (!over) { end(); kill('SIGTERM') } }, 2500).unref() },
+    kill: () => { over = true; kill('SIGTERM') },
+  }
+  return api
+}
+
+/** 装没装、哪个版本、设没设模型。不读密钥，也不联网 */
+export async function lookHarness(bin, env) {
+  if (!bin) return { found: false }
+  const [v, a] = await Promise.all([ask(bin, ['--version'], env), ask(bin, ['status'], env)]); let s = {}; try { s = JSON.parse(a) } catch {}
+  return { found: true, version: version(v), login: s.ready === true, how: 'paid', model: s.model, max: s.requests, why: s.reason }
+}
