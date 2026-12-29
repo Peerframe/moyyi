@@ -42,7 +42,7 @@ npm test         # 核心测试：真的 claude 和 codex 程序 + 假模型，�
 | `core/main.js` | 入口，跟窗口之间一行一条 JSON |
 | `ui/` | 界面。不用框架，不用打包。`side.js` 左侧和工作区，`dock.js` 输入框上方那一条和结果卡片，`panel.js` 右侧的预览、改动、过程，`set.js` 设置，`go.js` 搜索，`up.css` 这几处的样子，`plugs.js` 插件页，`frame.html` 装插件自己那一页的壳，`names.js` 看话里叫了谁 |
 | `mac/main.swift` | 窗口：系统自带的网页视图，加菜单、选文件夹、登录、系统通知、Dock 数字、拷贝、在访达里显示、废纸篓、退出提醒 |
-| `mac/icon/` | 图标（临时版）。源文件是 `moyyi.icon`，用 Icon Composer 改；改完用 Xcode 的 `actool` 重新编译出旁边两个文件：`xcrun actool mac/icon/moyyi.icon --compile mac/icon --app-icon moyyi --output-partial-info-plist /tmp/p.plist --platform macosx --minimum-deployment-target 14.0` |
+| `mac/icon/` | 图标。源文件是 `moyyi.icon`，用 Icon Composer 改；改完用 Xcode 的 `actool` 重新编译出旁边两个文件：`xcrun actool mac/icon/moyyi.icon --compile mac/icon --app-icon moyyi --output-partial-info-plist /tmp/p.plist --platform macosx --minimum-deployment-target 14.0` |
 
 要接别的 Agent，照 `runClaude` 的样子再写一个，加进 `core/agents.js`。
 
