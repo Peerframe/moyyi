@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { copyable, LINK, linkOf, plain, shown } from './link.js'
 import { execFile } from 'node:child_process'
-import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs'
-import { basename, isAbsolute, join } from 'node:path'
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { basename, isAbsolute, join, relative } from 'node:path'
 import { AG, FREE } from './agents.js'
 import { desk } from './desk.js'
 import { Memory } from './memory.js'
@@ -11,6 +11,7 @@ import { risk } from './risk.js'
 import { room, size } from './room.js'
 import { inside } from './safe.js'
 import { chosen, hand, HELD, NAME, NO, PLUG, relay, skipped, TREE } from './say.js'
+import { SKILL, skills } from './skills.js'
 import { Snap } from './snap.js'
 import { Space } from './space.js'
 import { at as spot, see, there, Trees } from './tree.js'
@@ -52,8 +53,9 @@ const V = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), '
 const PIC = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }, TYPE = Object.fromEntries(Object.entries(PIC).map(([t, e]) => [e, t]))
 
 const main = (z) => z.parts.filter((p) => !p.kind && p.x.trim()).at(-1)?.x.trim() ?? ''
-const did = { draw: '画', run: '跑', read: '读', edit: '改', find: '找', web: '上网看', help: '派帮手', note: '记', app: '用插件', ask: '问', other: '用' }
+const did = { draw: '画', run: '跑', read: '读', edit: '改', find: '找', web: '上网看', help: '派帮手', note: '记', app: '用插件', skill: '用技能', ask: '问', other: '用' }
 const cut1 = (x, n) => x.length > n ? x.slice(0, n).trimEnd() + '…' : x, short = (x, n) => x.length > n ? x.slice(0, n) + '…' : x
+const physical = p => { try { return realpathSync(p) } catch { return p } }
 const over = (a, b) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/') // 两个文件夹是同一个，或者一个套着另一个
 /** 对改动的意见：哪个文件，第几行或者页面上的哪一处，你说了什么 */
 const cut = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', noted = (l) => (Array.isArray(l) ? l : []).filter((n) => n && cut(n.p, 1) && cut(n.x, 9).trim()).slice(0, 40).map((n) => ({ p: cut(n.p, 400), ...(Number.isInteger(n.l) && { l: n.l }), ...(n.old && { old: 1 }), ...(n.q && { q: cut(n.q, 300) }), ...(n.e && { e: cut(n.e, 120) }), ...(n.s && { s: cut(n.s, 300) }), x: cut(n.x, 2000).trim() }))
@@ -67,7 +69,7 @@ export class App {
   constructor({ store, emit: out, bins, env, plugs, keep, lang = 'zh', trees = join(store.dir, 'trees') }) {
     // 通知由系统显示，不经过界面，在这里就换成英文
     const emit = (m) => { if (m.e === 'tip' || m.e === 'call') { speak(this.lang()); m = { ...m, t: C(m.t), x: C(m.x) } } out(m) }; this.sys = lang
-    Object.assign(this, { store, emit, bins, env, plugs, keep, since: new Map(), agents: {}, out: {}, left: {}, runs: new Map(), snaps: new Map(), dirty: new Map(), acts: new Map(), n: 0, trees: new Trees(trees, env) })
+    Object.assign(this, { store, emit, bins, env, plugs, keep, since: new Map(), agents: {}, out: {}, left: {}, runs: new Map(), snaps: new Map(), dirty: new Map(), acts: new Map(), packs: new Map(), n: 0, trees: new Trees(trees, env) })
     store.told = (why) => emit({ e: 'disk', why }); this.space = new Space(store, emit); this.memory = new Memory(store)
     this.set = { ws: [], perm: 'work', to: 'claude', look: 'auto', size: 'm', send: 'enter', limit: 'ask', lang: 'auto', paid: 'off', ...store.read('settings.json', {}) }; this.set.tell = { ...TELL, ...this.set.tell }
     // 以前只有 Claude Code 能选模型
@@ -86,7 +88,7 @@ export class App {
   }
 
   /* 往界面送 */
-  brief(c) { const z = c.items.at(-1), t = c.tree, run = this.runs.has(c.id), need = z?.asks?.length ? z.asks[0].qs ? 'pick' : 'ask' : !run && (t?.clash || t?.bad) ? 'tree' : z?.k === 'end' && !z.ok ? 'end' : z?.err && !z.err.wait && !z.err.gone ? 'err' : !run && !t?.push && ill(t?.pr) ? 'tree' : undefined; return { id: c.id, ws: c.ws, t: c.t, at: c.at, run: this.runs.has(c.id), perm: this.runs.get(c.id)?.perm ?? c.perm, mod: c.mod, a: this.runs.get(c.id)?.a, to: c.to ?? 'claude', team: c.team, yes: c.yes, plug: c.plug, later: z?.err?.wait?.at, back: this.backs(c, 1), redo: !!(z?.k === 'back' && c.back?.some((x) => x.job === z.job && x.off)), wait: !!need, need, say: need && this.want(c, z, need), began: this.runs.get(c.id)?.began, ...(t && { tree: { br: t.br, from: t.from, n: t.n, clash: t.clash, bad: t.bad, hub: t.hub, push: t.push, root: spot(c), do: this.acts.get(c.id)?.what, ...(t.pr && { pr: { n: t.pr.n, url: t.pr.url, st: t.pr.st, runs: t.pr.runs, notes: t.pr.notes, x: told(t.pr) } }) } }) } }
+  brief(c) { const z = c.items.at(-1), t = c.tree, run = this.runs.has(c.id), need = z?.asks?.length ? z.asks[0].qs ? 'pick' : 'ask' : !run && (t?.clash || t?.bad) ? 'tree' : z?.k === 'end' && !z.ok ? 'end' : z?.err && !z.err.wait && !z.err.gone ? 'err' : !run && !t?.push && ill(t?.pr) ? 'tree' : undefined; return { id: c.id, ws: c.ws, t: c.t, at: c.at, run: this.runs.has(c.id), perm: this.runs.get(c.id)?.perm ?? c.perm, mod: c.mod, a: this.runs.get(c.id)?.a, to: c.to ?? 'claude', team: c.team, yes: c.yes, plug: c.plug, later: z?.err?.wait?.at, ...(this.packs.has(c.id) && { pack: 1 }), back: this.backs(c, 1), redo: !!(z?.k === 'back' && c.back?.some((x) => x.job === z.job && x.off)), wait: !!need, need, say: need && this.want(c, z, need), began: this.runs.get(c.id)?.began, ...(t && { tree: { br: t.br, from: t.from, n: t.n, clash: t.clash, bad: t.bad, hub: t.hub, push: t.push, root: spot(c), do: this.acts.get(c.id)?.what, ...(t.pr && { pr: { n: t.pr.n, url: t.pr.url, st: t.pr.st, runs: t.pr.runs, notes: t.pr.notes, x: told(t.pr) } }) } }) } }
   /** 在等你什么，一句话 */
   want(c, z, need) { if (need === 'ask' || need === 'pick') return z.asks[0].t; if (need === 'err') return z.err.x; if (need === 'tree') { const t = c.tree; return t.clash ? `无法自动合并，${t.clash.length} 个文件有冲突` : t.bad?.x ?? `PR #${t.pr.n} ${told(t.pr)}` } if (z.plug) return '插件已通过测试'; const n = new Set(this.job(c).flatMap((x) => x.files ?? []).map((f) => f.p)).size; return `已完成，修改 ${n} 个文件` }
   /** 界面和通知用哪种语言 */
@@ -98,7 +100,7 @@ export class App {
   ring(c, x, k = 'need') { if (this.set.tell[k]) this.emit({ e: 'call', id: c.id, t: c.t, x, ...this.loud() }) }
   loud() { return this.set.tell.sound ? { s: 1 } : {} }
   list(c) { const b = this.brief(c); if (!b.wait) this.since.delete(c.id); else if (!this.since.has(c.id)) this.since.set(c.id, Date.now()); this.emit({ e: 'chat', chat: b }) }
-  whole(c) { this.emit({ e: 'open', id: c.id, items: c.items, model: Object.fromEntries(Object.entries(c.who ?? {}).map(([a, w]) => [a, w.model])) }) }
+  whole(c) { this.emit({ e: 'open', id: c.id, items: c.items, model: Object.fromEntries(Object.entries(c.who ?? {}).map(([a, w]) => [a, w.model])), ctx: Object.fromEntries(Object.entries(c.who ?? {}).filter(([, w]) => w.ctx).map(([a, w]) => [a, w.ctx])) }) }
   /** 同一条改得很密时，60 毫秒送一次 */
   item(c, z) { this.store.later(c); const k = c.id + z.id; if (this.dirty.has(k)) return; this.dirty.set(k, setTimeout(() => { this.dirty.delete(k); if (c.items.includes(z)) this.emit({ e: 'item', id: c.id, item: z }) }, 60)) }
   add(c, z) { z.id = `${Date.now().toString(36)}${this.n++}`; c.items.push(z); c.at = Date.now(); this.item(c, z); return z }
@@ -120,6 +122,8 @@ export class App {
       case 'mod': return AG[m.a]?.models && this.pickMod(c, m)
       case 'wire': return this.link(m)
       case 'mods': return AG[m.a]?.models && this.models(m.a)
+      case 'pack': return c && AG[m.a] && this.pack(c, m.a, !!m.stop)
+      case 'skills': return this.skills()
       case 'answer': return c && this.answer(c, m.ask, !!m.ok, undefined, !!m.all, m.picks)
       case 'asks': if (c?.yes) { c.yes = c.yes.filter((k) => k !== m.k); this.store.later(c); this.list(c) } return
       case 'stop': return this.runs.get(m.id)?.stop()
@@ -145,6 +149,7 @@ export class App {
       case 'page': return this.plugs && this.page(m)
       case 'set': for (const k of Object.keys(SET)) if (typeof m[k] === 'string' && SET[k].includes(m[k])) this.set[k] = m[k]
         for (const k of Object.keys(TELL)) if (typeof m.tell?.[k] === 'boolean') this.set.tell = { ...this.set.tell, [k]: m.tell[k] }
+        for (const a of FREE) if (Array.isArray(m.show?.[a])) this.set.show = { ...this.set.show, [a]: m.show[a].filter((x) => typeof x === 'string' && x.length <= 80).slice(0, 99) }
         this.keepSet(); return this.all()
     }
   }
@@ -224,6 +229,43 @@ export class App {
     await this.looking // 刚打开时还在看装的是哪个版本
     const v = this.agents[a]?.version, o = this.mods[a]; if (!this.bins[a] || (o?.v === v && Date.now() - o.at < 864e5) || this.asking?.[a]) return; (this.asking ??= {})[a] = 1
     const l = await AG[a].models(this.bins[a], this.env); delete this.asking[a]; if (this.off) return; if (l?.length) { this.mods[a] = { v, at: Date.now(), l }; this.store.sure('models', () => this.store.write('models.json', this.mods)) } else this.emit({ e: 'mods', a }); this.seen()
+  }
+  /** 两家各有哪些技能。问一次要一两秒，先送上次看到的 */
+  skills() {
+    this.emit({ e: 'skills', busy: 1, ...this.sk }); return this.skilling ??= (async () => {
+      await this.looking; const r = await skills({ bins: Object.fromEntries(FREE.map((a) => [a, this.bins[a]])), env: this.env, ws: this.set.ws.filter(dir) }).catch(() => ({ l: [], lost: FREE })); this.skilling = undefined
+      if (!this.off) { this.sk = r; this.emit({ e: 'skills', ...r }) }
+    })()
+  }
+  /** 点名用的技能，在它自己那边放在哪里。工作树里做的，用工作树里的那一份。它没有这个技能就返回空，比如额度用完换了人 */
+  skill(c, a, n) {
+    const l = this.sk?.l.filter((x) => x.n === n && x.by[a]) ?? [], r = l.find((x) => x.ws === c.ws) ?? l.find((x) => !x.ws), p = r?.by[a].path, at = spot(c); if (this.sk && !r) return
+    return { n, path: p && r.ws && at !== c.ws && inside(p, c.ws) ? join(at, relative(physical(c.ws), physical(p))) : p }
+  }
+
+  /* 上下文 */
+  /** 它说了用掉多少，记在这段对话里，下次打开还在 */
+  used(c, a, x) { const w = c.who[a]; if (this.off || !w?.sid || this.chats.get(c.id) !== c) return; w.ctx = { ...(w.ctx?.cut && { cut: w.ctx.cut }), ...x }; this.store.later(c); this.emit({ e: 'ctx', id: c.id, a, ctx: w.ctx }) }
+  /** 压缩了一次，记在做的那一段上。end 是你点的，在那一段做完以后 */
+  packed(c, a, z, { a: from, b: to }, end) {
+    (z.pack ??= []).push({ ...(from > 0 && to > 0 && { a: from, b: to }), ...(end && { end: 1 }) }); this.item(c, z); const w = c.who[a]; if (w.ctx) this.used(c, a, { ...w.ctx, cut: Date.now(), ...(to > 0 && end && { n: to, l: undefined }) })
+  }
+  /** 现在就压缩。和说一句话一样要用会员额度，所以只在你点的时候做 */
+  async pack(c, a, stop) {
+    if (stop) return this.packs.get(c.id)?.stop(); const w = c.who[a], cwd = spot(c), z = c.items.findLast((x) => x.k === 'ag' && x.a === a)
+    if (this.busy(c) || !w?.sid || !w.ctx || !z || AG[a].paid || !this.bins[a] || this.agents[a]?.how === 'key' || !there(cwd)) return
+    const perm = this.perm(c), mod = this.mod(c, a), own = this.own(c, perm), tools = own.length || this.plugs?.live('tools').length ? this.tools(c, perm, () => run, own) : undefined, none = () => {}, over = Promise.withResolvers(); let got, off = false
+    const run = AG[a].run({ bin: this.bins[a], cwd, env: this.env, text: '', pics: [], heard: c.items.findLast((x) => x.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(a, mod.m), light: this.light(a, mod.m), mute: a === 'claude' ? this.set.mute : undefined, desk: tools?.at, memo: c.plug ? '' : this.memory.note(c.ws), pack: true, used: w.ctx.n }, {
+      sid: (s) => { w.sid = s }, model: none, block: none, text: none, step: none, result: none, unask: none, ask: (id) => run.answer(id, false),
+      quota: (l) => { this.left[a] = { at: Date.now(), l: l.map((x) => ({ ...x, p: Math.max(0, Math.round(x.p)) })) }; this.seen() },
+      ctx: (x) => this.used(c, a, x), pack: (x) => { if (x) got = x }, end: over.resolve,
+    }), t = setTimeout(() => run.stop(), 6e5).unref()
+    this.packs.set(c.id, { stop: () => { off = true; run.stop() }, kill: () => run.kill() }); const done = over.promise.then((err) => {
+      clearTimeout(t); tools?.close(); this.packs.delete(c.id); this.acts.delete(c.id); if (this.off) return
+      if (got) this.packed(c, a, z, got, true); else if (!off) this.emit({ e: 'tip', t: c.t, x: err ? `未能压缩：${err.x}` : '未能压缩：没有可压缩的内容' })
+      if (err?.kind === 'limit') { this.out[a] = err.at ?? Date.now() / 1000 + 3600; this.seen() } else if (err?.kind === 'login') this.look()
+      this.store.now(c); this.list(c)
+    }); this.acts.set(c.id, { what: '正在压缩', done }); this.list(c); return done
   }
   /** 你说可以了，这件事就完了，接力也到此为止 */
   fine(c) { const z = c.items.at(-1); if (z?.k !== 'end') return; z.ok = 1; delete c.team; const p = z.plug && this.plugs?.get(c.plug); if (p) this.plugs.use(p); this.item(c, z); this.list(c) }
@@ -319,13 +361,14 @@ export class App {
 
   /* 说话 */
   /** to 是谁先来，team 是点了名一起接力的几个。界面上显示的是谁，送来的就是谁 */
-  async send({ id, ws, text, perm, att, to, team, same, tree, notes: said }) {
-    text = String(text ?? '').trim(); att = (Array.isArray(att) ? att : []).filter((a) => a.path ? isAbsolute(a.path) && existsSync(a.path) : PIC[a.type] && /^[\w+/]+=*$/.test(a.data)).slice(0, 10); said = noted(said); if (!text && !att.length && !said.length) return
+  async send({ id, ws, text, perm, att, to, team, same, tree, skill, notes: said }) {
+    text = String(text ?? '').trim(); att = (Array.isArray(att) ? att : []).filter((a) => a.path ? isAbsolute(a.path) && existsSync(a.path) : PIC[a.type] && /^[\w+/]+=*$/.test(a.data)).slice(0, 10); said = noted(said); skill = typeof skill === 'string' && SKILL.test(skill) ? skill : undefined; if (!text && !att.length && !said.length && !skill) return
+    if (skill && !this.sk) await this.skills()
     await this.runs.get(id)?.closing; await this.acts.get(id)?.done
     let c = this.chats.get(id); to = AG[to] ? to : c?.to ?? this.set.to; team = Array.isArray(team) ? [...new Set([to, ...team])].filter((a) => AG[a] && (!AG[a].paid || this.set.paid === 'on')) : []
-    const made = !c; if (made) { if (id || !this.set.ws.includes(ws)) return; c = { id: randomUUID(), ws, t: title(text || att[0]?.n || '图片'), at: Date.now(), items: [], who: {}, mod: structuredClone(this.set.mod), ...(typeof tree?.from === 'string' && tree.from && { tree: { from: tree.from } }) } }
+    const made = !c; if (made) { if (id || !this.set.ws.includes(ws)) return; c = { id: randomUUID(), ws, t: title(text || att[0]?.n || skill || '图片'), at: Date.now(), items: [], who: {}, mod: structuredClone(this.set.mod), ...(typeof tree?.from === 'string' && tree.from && { tree: { from: tree.from } }) } }
     // 图片存不进去就到这里为止，别的都还没动
-    const me = { k: 'me', x: text, ...(said.length && { notes: said }) }; if (att.length) me.att = att.map((a, i) => { if (a.path) return { n: basename(a.path), path: a.path }; const f = `${Date.now().toString(36)}${this.n++}-${i}.${PIC[a.type]}`; this.store.pic(c.id, f, Buffer.from(a.data, 'base64')); return { n: String(a.n || '图片').slice(0, 80), f } })
+    const me = { k: 'me', x: text, ...(skill && { skill }), ...(said.length && { notes: said }) }; if (att.length) me.att = att.map((a, i) => { if (a.path) return { n: basename(a.path), path: a.path }; const f = `${Date.now().toString(36)}${this.n++}-${i}.${PIC[a.type]}`; this.store.pic(c.id, f, Buffer.from(a.data, 'base64')); return { n: String(a.n || '图片').slice(0, 80), f } })
     if (made) { this.chats.set(c.id, c); this.emit({ e: 'made', id: c.id }) }
     const z = c.items.at(-1); if (z?.k === 'end' && !z.ok) { if (!att.length && !said.length && /^(确认|可以|好|行|没问题|ok)[了的啦。.！!]*$/i.test(text)) return this.fine(c); z.ok = 2; this.item(c, z) } if (z?.err) { z.err.gone = 1; this.item(c, z) }
     if (PERM.includes(perm) && !this.runs.has(c.id)) c.perm = perm; const run = this.runs.get(c.id); if (c.tree) { delete c.tree.clash; delete c.tree.bad }
@@ -333,7 +376,7 @@ export class App {
       // 正在做的那个先听着；这时点了别人的名字，就是做完交给他
       if (team.length > 1 || to !== run.a) c.team = [...new Set([...c.team ?? [], run.a, to, ...team])]
       const o = run.cur, asks = o.asks.map((a) => a.id), put = this.put(c, me); for (const a of asks) this.answer(c, a, false, put.text)
-      if ((asks.length && !put.pics.length && run.hears) || run.say([put.text, c.team && relay(run.a, c.team)].filter(Boolean).join('\n\n'), put.pics)) { this.rest(o); if (o.parts.length) this.item(c, o); else this.drop(c, o); this.add(c, me); run.cur = this.turn(c, run.a); return this.list(c) }
+      if (!skill && ((asks.length && !put.pics.length && run.hears) || run.say([put.text, c.team && relay(run.a, c.team)].filter(Boolean).join('\n\n'), put.pics))) { this.rest(o); if (o.parts.length) this.item(c, o); else this.drop(c, o); this.add(c, me); run.cur = this.turn(c, run.a); return this.list(c) }
     }
     if (team.length > 1) c.team = team; else delete c.team
     this.add(c, me); if (!same) { c.job = me.id; this.tidy(c) } Object.assign(c, { to, hops: 0 }); this.go(c, to)
@@ -474,7 +517,7 @@ export class App {
     const pre = lost ? '下面是之前的对话，当前目录里就是最新的样子。接着往下做，不用复述。' : '下面是同一段对话里你还没看到的部分，当前目录里就是最新的样子，不用复述。'
     const show = l.map(([k, v]) => [k, short(v, 1200)]), brief = show.length > 12 ? [show[0], ['', `前面还有 ${show.length - 11} 段对话，已一并附上`], ...show.slice(-10)] : show
     if (left) brief.push(['', `对话过长，中间 ${left} 段未附上`]); if (diff) brief.push(['', '已附上逐行改动']); if (ask) brief.push(['交接任务', ask])
-    return { from, x: [...kinds].join('、'), l: brief, pics, text: [early.length ? `${pre}\n\n<earlier>\n${early.join('\n\n')}\n</earlier>` : '', ask ? out ? ask : `现在轮到你。${from ? NAME[from] : '上一步'}请你做：${ask}` : '', mine.text, seen < 0 && c.tree?.dir && TREE(c.tree), c.plug && PLUG, c.team && relay(who, c.team)].filter(Boolean).join('\n\n') }
+    return { from, x: [...kinds].join('、'), l: brief, pics, text: [early.length ? `${pre}\n\n<earlier>\n${early.join('\n\n')}\n</earlier>` : '', ask ? out ? ask : `现在轮到你。${from ? NAME[from] : '上一步'}请你做：${ask}` : '', mine.text, seen < 0 && c.tree?.dir && TREE(c.tree), c.plug && PLUG, c.team && relay(who, c.team)].filter(Boolean).join('\n\n'), ...(ask === undefined && me?.skill && !AG[who].paid && { skill: me.skill }) }
   }
 
   turn(c, a) { return this.add(c, { k: 'ag', a, job: c.job, parts: [], asks: [], files: [], live: true, ms: 0, since: Date.now() }) }
@@ -482,23 +525,24 @@ export class App {
   rest(z, live = false) { if (z.since) z.ms += Date.now() - z.since; z.since = 0; z.live = live }
   fail(c, a, err) { const z = this.turn(c, a); this.rest(z); z.err = err; this.item(c, z); this.list(c); this.ring(c, err.x, 'bad') }
 
-  start(c, who, perm = this.perm(c), { text, pics }, lost = false) {
+  start(c, who, perm = this.perm(c), { text, pics, skill }, lost = false) {
     const n = NAME[who]; if (perm === 'auto' && AG[who].paid) perm = 'work' // 按量计费的不拿钱去审查
     if (!dir(c.ws)) return this.fail(c, who, { kind: 'ws', x: '找不到工作区', more: `${c.ws}\n文件夹可能已移动或重命名。` })
     if (AG[who].paid && this.set.paid !== 'on') return this.fail(c, who, { kind: 'none', x: `${n} 未启用`, more: '它按量计费，可以在设置的 Agent 中启用。' })
     if (!this.bins[who]) return this.fail(c, who, { kind: 'none', x: `未安装 ${n}`, more: '安装后请重新打开 Moyyi。' })
     if (this.agents[who]?.how === 'key') return this.fail(c, who, { kind: 'login', x: `${n} 当前使用按量计费的密钥`, key: 1 })
-    const cwd = spot(c); if (!there(cwd)) return this.grow(c, who, perm, { text, pics }, lost)
-    const steps = new Map(), snap = perm === 'view' ? undefined : this.snap(cwd), ready = snap?.before(), segs = new Set(), w = c.who[who] ??= {}; if (lost) { delete w.sid; delete w.at }
+    const cwd = spot(c); if (!there(cwd)) return this.grow(c, who, perm, { text, pics, skill }, lost)
+    const steps = new Map(), snap = perm === 'view' ? undefined : this.snap(cwd), ready = snap?.before(), segs = new Set(), w = c.who[who] ??= {}; if (lost) { delete w.sid; delete w.at; delete w.ctx }
     const mod = this.mod(c, who); if (mod.m || mod.e) w.mod = 1
     // 这个项目记下的约定。接着旧对话时，Claude Code 和 Codex 用的还是当时的说明，所以变了就跟着这句话再带一次；Harness 每次都读新的
     const memo = c.plug ? '' : this.memory.note(c.ws), mark = memo && createHash('sha1').update(memo).digest('hex').slice(0, 12); if (w.sid && !AG[who].paid && (w.memo ?? '') !== mark) text = `${memo.trim() || '<project-memory>\n用户清空了这个项目记下的约定，之前的不再算数。\n</project-memory>'}\n\n${text}`
     // 它有了动静，才算看过前面这些
-    const seen = () => { w.at = run.cur.id; if (mark) w.memo = mark; else delete w.memo }
+    const by = skill && this.skill(c, who, skill); let named = by?.n; const seen = () => { w.at = run.cur.id; if (mark) w.memo = mark; else delete w.memo; if (named) { run.cur.parts.push({ kind: 'skill', x: named }); named = undefined } }
     const before = perm !== 'view' && this.plugs?.live('before').length ? (s, tool) => this.gate(c, run, s, tool) : undefined, own = this.own(c, perm), tools = own.length || this.plugs?.live('tools').length ? this.tools(c, perm, () => run, own) : undefined
-    const run = AG[who].run({ bin: this.bins[who], cwd, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at, memo }, {
+    const run = AG[who].run({ bin: this.bins[who], cwd, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at, memo, skill: by, used: w.ctx?.n }, {
       quota: (l) => { this.left[who] = { at: Date.now(), l: l.map((x) => ({ ...x, p: Math.max(0, Math.round(x.p)) })) }; this.seen() },
       sid: (s) => { w.sid = s }, model: (m) => { w.model = m; this.emit({ e: 'model', id: c.id, a: who, model: m }) },
+      ctx: (x) => this.used(c, who, x), pack: (x) => { const z = run.cur; if (x === undefined) z.tight = 1; else delete z.tight; if (x) this.packed(c, who, z, x); else this.item(c, z) },
       // 按量计费的，记下这一段请求了几次
       used: (n, max) => { const z = run.cur, rest = [...run.bill].reduce((s, [y, k]) => y === z ? s : s + k, 0); run.bill.set(z, n - rest); z.use = { n: n - rest, max }; this.item(c, z) },
       block: () => { seen(); run.cur.parts.push({ x: '' }); this.item(c, run.cur) },
@@ -521,7 +565,7 @@ export class App {
       tip: (x) => { run.cur.tip = x; this.item(c, run.cur) },
       unask: (id) => { run.cur.asks = run.cur.asks.filter((a) => a.id !== id); if (!run.cur.asks.length) run.cur.since ||= Date.now(); this.item(c, run.cur); this.list(c) },
       end: (err) => {
-        const z = run.cur; tools?.close(); segs.add(z); for (const { p } of steps.values()) { delete p.on; delete p.at; delete p.eye }
+        const z = run.cur; tools?.close(); delete z.tight; segs.add(z); for (const { p } of steps.values()) { delete p.on; delete p.at; delete p.eye }
         this.rest(z); z.asks = []; this.item(c, z); run.closing = this.changed(c, [...segs], snap, ready, steps, run.began).then(() => this.finish(c, run, z, perm, lost, err))
       },
     })
@@ -619,5 +663,5 @@ export class App {
     z.asks = z.asks.filter((x) => x !== a); if (!z.asks.length) z.since = Date.now(); this.item(c, z); this.list(c)
     if (ok && all && a.may) { c.yes = [...new Set([...c.yes ?? [], ...a.may])]; for (const o of [...z.asks]) if (this.known(c, o)) this.answer(c, o.id, true); this.store.later(c); this.list(c) }
   }
-  quit() { this.off = true; this.space.quit(); clearInterval(this.beat); clearTimeout(this.mins); this.plugs?.quit(); for (const s of this.snaps.values()) s.done(); for (const [id, r] of this.runs) { r.kill(); r.tools?.close(); r.snap?.done(); const c = this.chats.get(id); this.rest(r.cur, true); this.store.later(c) } this.store.flush() }
+  quit() { this.off = true; this.space.quit(); clearInterval(this.beat); clearTimeout(this.mins); this.plugs?.quit(); for (const s of this.snaps.values()) s.done(); for (const r of this.packs.values()) r.kill(); for (const [id, r] of this.runs) { r.kill(); r.tools?.close(); r.snap?.done(); const c = this.chats.get(id); this.rest(r.cur, true); this.store.later(c) } this.store.flush() }
 }

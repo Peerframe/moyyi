@@ -41,9 +41,9 @@ export function lines(stream, got) {
 }
 
 /** 开一下程序，问几句就关。f(p, ok) 自己收发；到时间没问到就算了，返回空 */
-export const talk = (bin, args, env, f, ms = 20000) => new Promise((done) => {
+export const talk = (bin, args, env, f, ms = 20000, cwd = tmpdir()) => new Promise((done) => {
   let p, t; const ok = (v) => { clearTimeout(t); done(v); try { p.stdin.end(); process.kill(-p.pid, 'SIGTERM') } catch {} }
-  try { p = spawn(bin, args, { cwd: tmpdir(), env, stdio: ['pipe', 'pipe', 'ignore'], detached: true }) } catch { return done() }
+  try { p = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'ignore'], detached: true }) } catch { return done() }
   p.on('error', () => ok()); p.on('exit', () => ok()); p.stdin.on('error', () => {}); t = setTimeout(ok, ms); f(p, ok)
 })
 

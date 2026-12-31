@@ -20,14 +20,14 @@ const quota = (a) => { const l = left(a); return l ? h('div', { class: 'qs' }, l
 /** 一个 Agent 一张卡：登录、额度、模型、版本 */
 function agentCard(a) {
   const g = S.agents[a], bt = (t, f, pr) => h('button', { type: 'button', class: 'bt' + (pr ? ' pr' : ''), onclick: f }, t), login = (t, pr) => bt(t, () => post({ c: 'login', a }), pr), n = g?.n ? T` ${g.n} 个插件的` : '', u = g?.up, turn = (to) => () => post({ c: 'turn', a, to })
-  const head = (x, ...b) => h('div', { class: 'ah' }, h('i', { class: 'd d-' + a }), h('span', null, x), b), card = (...k) => [h('h2', null, WHO[a]), h('div', { class: 'gc' }, k)]
+  const head = (x, ...b) => h('div', { class: 'ah' }, logo(a, 18), h('span', null, x), b), card = (...k) => [h('h2', null, WHO[a]), h('div', { class: 'gc' }, k)]
   if (!g) return card(head(T('正在检测'))); if (!g.found) return card(head(T('未安装，安装后请重新打开 Moyyi')))
   if (g.how === 'paid') return card(head(g.login ? T('已设置，按量计费') : T('尚未设置模型，请按 moyyi-harness 的说明设置')), g.login ? [line(T('启用'), T('使用 API 密钥，会产生费用。仅在选择它或输入 @Harness 时使用'), flip(T('启用 Harness'), S.set.paid === 'on', (v) => pickSet('paid', v ? 'on' : 'off'))), line(T('模型'), null, h('span', { class: 'sz' }, g.model ?? T('未知'))), line(T('每轮上限'), T('达到后停止，由你决定是否继续'), h('span', { class: 'sz' }, T`${g.max} 次请求`))] : null)
   if (g.how === 'key' || g.login === false) return card(head(g.login === false ? T('未登录') : T('当前为按量计费的密钥，不可用'), login(T('登录'), 1)), line(T`版本 ${g.version ?? T('未知')}`))
   const v = g.busy ? [T`发现新版本 ${g.busy}，正在进行${n}兼容测试，不影响使用`]
     : u?.bad ? [T`新版本 ${u.v} 与插件“${u.bad.map((b) => b.t).join(T('”“'))}”不兼容：${C(u.bad[0].why)}`, bt(T('修复插件'), () => mend(a))] : u?.why ? [T`新版本 ${u.v} 暂不兼容：${C(u.why)}`]
     : u ? [u.left ? T`可以重新更新到 ${u.v}` : T`新版本 ${u.v} 已通过${n}兼容测试`, bt(T('更新'), turn('new'), 1)] : [T('已是最新版本'), g.prev ? bt(T`退回 ${g.prev}`, turn('old')) : null]
-  return card(head(T`已登录${['claude.ai', 'member'].includes(g.how) ? T('，会员') : ''}${!left(a) && g.out > Date.now() / 1000 ? T`，额度 ${clock(g.out)} 恢复` : ''}`, login(T('重新登录'))), quota(a), line(T('模型和强度'), T('用于新对话'), modRow(a)), line(T`版本 ${g.version ?? T('未知')}`, ...v))
+  return card(head(T`已登录${['claude.ai', 'member'].includes(g.how) ? T('，会员') : ''}${!left(a) && g.out > Date.now() / 1000 ? T`，额度 ${clock(g.out)} 恢复` : ''}`, login(T('重新登录'))), quota(a), modSet(a), line(T`版本 ${g.version ?? T('未知')}`, ...v))
 }
 
 const big1 = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : n ? `${Math.max(1, Math.round(n / 1e3))} KB` : T('无')
@@ -49,8 +49,8 @@ const PAGES = {
 /** 打开设置。at 是哪一类 */
 function settings(at) { S.v = 'set'; if (typeof at === 'string') S.part = at; post({ c: 'look' }); enter(); leave() }
 /** 这一类要用到的东西，每次进来都重新问 */
-function enter(back) { requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.se nav .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))); if (S.part === 'link' && (!back || S.wireBack)) { S.wireBack = false; wireLook() } if (S.part === 'data') post({ c: 'room' }); if (S.part === 'bell') post({ c: 'notif' }) }
+function enter(back) { requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.se nav .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))); if (S.part === 'link' && (!back || S.wireBack)) { S.wireBack = false; wireLook() } if (S.part === 'agent') { askMods(FREE); if (S.mlist && !back) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('ml')?.scrollIntoView({ block: 'nearest' }))) } if (S.part === 'data') post({ c: 'room' }); if (S.part === 'bell') post({ c: 'notif' }) }
 function setView() {
   const at = S.part ??= 'look'
-  return h('div', { key: 'set', class: 'se' }, h('nav', { 'aria-label': T('设置分类') }, PARTS.map(([k, t, i]) => h('button', { type: 'button', class: 'nv' + (k === at ? ' on' : ''), 'aria-current': k === at ? 'page' : undefined, onclick: () => { S.part = k; S.sure = false; enter(); draw() } }, ic(i), h('span', null, t))), h('small', null, 'Moyyi ' + (S.ver ?? ''))), h('div', { key: at, class: 'sc1' }, h('div', null, PAGES[at]())))
+  return h('div', { key: 'set', class: 'se' }, h('nav', { 'aria-label': T('设置分类') }, PARTS.map(([k, t, i]) => h('button', { type: 'button', class: 'nv' + (k === at ? ' on' : ''), 'aria-current': k === at ? 'page' : undefined, onclick: () => { S.part = k; S.sure = false; S.mlist = null; enter(); draw() } }, ic(i), h('span', null, t))), h('small', null, 'Moyyi ' + (S.ver ?? ''))), h('div', { key: at, class: 'sc1' }, h('div', null, PAGES[at]())))
 }

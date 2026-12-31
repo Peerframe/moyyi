@@ -27,6 +27,9 @@ test.describe('模型和强度', { concurrency: 4 }, () => {
     await done(await talk('新的')); assert.match(model.seen.at(-1).model, /haiku/); app.quit(); assert.deepEqual(open().set.mod, { claude: { m: 'haiku' } })
   })
   it('正在做时不能换；乱写的不收', async ({ app, talk, ask, done }) => { const c = await talk('删掉 old'), a = await ask(c); await app.do({ c: 'mod', id: c.id, a: 'claude', m: 'opus' }); assert.deepEqual(c.mod, {}); await app.do({ c: 'answer', id: c.id, ask: a.id, ok: false }); await done(c); await app.do({ c: 'mod', id: c.id, a: 'claude', m: '--x y', e: 3 }); assert.deepEqual(c.mod, { claude: {} }); await app.do({ c: 'mod', a: 'harness', m: 'x' }); assert.deepEqual(app.set.mod, {}) })
+  it('菜单里显示哪些模型：各记各的，乱写的不收', async ({ app, open }) => {
+    await app.do({ c: 'set', show: { claude: ['opus', 'claude-opus-4-8', 7, 'x'.repeat(200)], harness: ['x'], other: ['y'] } }); await app.do({ c: 'set', show: { codex: ['fake-more'] } }); assert.deepEqual(app.set.show, { claude: ['opus', 'claude-opus-4-8'], codex: ['fake-more'] }); app.quit(); assert.deepEqual(open().set.show, app.set.show)
+  })
   it('换了版本后没有这个模型了，就用默认的', async ({ app }) => { app.mods = { claude: { v: '1', at: 0, l: [{ v: '', id: 'claude-x', e: ['low'] }, { v: 'opus', id: 'claude-opus-9', e: [] }] } }; const f = (o) => app.mod({ mod: { claude: o } }, 'claude'); assert.deepEqual(f({ m: 'gone', e: 'low' }), { m: '', e: '' }); assert.deepEqual(f({ m: 'opus', e: 'low' }), { m: 'opus', e: '' }); assert.deepEqual(f({ e: 'low' }), { m: '', e: 'low' }) })
   it('以前选过的模型还在', async ({ root }) => {
     const dir = join(root, 'data2'), s = new Store(dir); writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ws: [], model: 'opus' })); const a = new App({ store: s, emit() {}, bins: {}, env: {} }); assert.deepEqual(a.set.mod, { claude: { m: 'opus' } }); a.keepSet(); assert.ok(!('model' in JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')))); a.quit()

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
-import { join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { NC } from './desk.js'
 import { keyed, must, refusal, risk, secret } from './risk.js'
 import { inside, justReads, kin, lex } from './safe.js'
@@ -37,6 +37,7 @@ export function toSteps(i, cwd) {
   switch (i.type) {
     case 'commandExecution': {
       const l = i.commandActions ?? [], x = bare(i.command), all = (...t) => l.length && l.every((a) => t.includes(a.type))
+      if (all('read') && l.every((a) => /(^|\/)SKILL\.md$/.test(a.path || a.name))) return [{ kind: 'skill', x: [...new Set(l.map((a) => basename(dirname(a.path || a.name))))].join('、') }]
       if (all('read')) return [{ kind: 'read', x: [...new Set(l.map((a) => near(a.path || a.name, cwd)))].join('、') }]
       if (all('read', 'search', 'listFiles') && !all('search', 'listFiles')) return [{ kind: 'find', x }]
       if (all('search', 'listFiles')) return [{ kind: 'find', x: l.map((a) => a.query || a.path || a.command).join('、') }]
@@ -68,9 +69,9 @@ function toError(e, at) {
 }
 
 /** 让 Codex 干一轮活。用法和 runClaude 一样，里面走的是 codex app-server：一行一条 JSON 来回说。 */
-export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume, perm, model, effort, fall, light, ready, before, desk, memo = '' }, on) {
+export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume, perm, model, effort, fall, light, ready, before, desk, memo = '', skill, pack, used }, on) {
   const p = spawn(bin, ['app-server'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true }), home = env.CODEX_HOME || join(homedir(), '.codex')
-  let n = 0, err = '', error, over = false, stopped = false, sent = false, done = false, more = 0, tid, turn, last, told, resetsAt
+  let n = 0, err = '', error, over = false, stopped = false, sent = false, done = false, more = 0, tid, turn, last, told, resetsAt, size = used, full0
   let aside = {}; const vets = new Map(), wait = new Map(), asks = new Map(), items = new Map(), heard = new Set(), passed = new Set()
   const post = (o) => { if (!over) p.stdin.write(JSON.stringify(o) + '\n') }, kill = (sig) => { try { process.kill(-p.pid, sig) } catch {} }
   const call = (method, params, ms = 60000) => new Promise((ok, no) => { const id = ++n, t = setTimeout(() => { wait.delete(id); no(new Error(`${method} 没有回应`)) }, ms).unref(); wait.set(id, (m) => { clearTimeout(t); m.error ? no(new Error(m.error.message)) : ok(m.result) }); post({ id, method, params }) })
@@ -79,7 +80,7 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
 
   const input = (t, pics = []) => [...pics.map((x) => ({ type: 'image', url: `data:${x.type};base64,${x.data}` })), ...(t ? [{ type: 'text', text: t, text_elements: [] }] : [])]
   // 正在做时再送一句会并进这一轮，刚好做完了就另起一轮
-  let pick = {}; const say = async (t, pics) => { const r = await call('turn/start', { threadId: tid, input: input(t, pics), ...pick }); turn = r.turn.id; if (turn !== last) done = false }
+  let pick = {}; const say = async (t, pics, skill) => { const r = await call('turn/start', { threadId: tid, input: [...(skill?.path ? [{ type: 'skill', name: skill.n, path: skill.path }] : []), ...input(skill && !skill.path ? `$${skill.n} ${t}`.trim() : t, pics)], ...pick }); turn = r.turn.id; if (turn !== last) done = false }
   let go = (async () => {
     await call('initialize', { clientInfo: { name: 'moyyi', title: 'Moyyi', version: '1.0.0' }, capabilities: { experimentalApi: true } }); post({ method: 'initialized' })
     const base = { cwd, approvalsReviewer: 'user', developerInstructions: TELL + memo, ...PERMS[perm] ?? PERMS.work, ...(before && perm === 'free' ? { approvalPolicy: 'untrusted' } : {}) } // 有插件要听时，放手也让它先说一声
@@ -92,7 +93,7 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
     // 选了就用选的；改回默认时，它会沿用这段对话上次的，所以要把默认的那个说出来
     const M = model || (fall && (c?.config?.model || fall.m)), E = effort || (fall && (!model && c?.config?.model_reasoning_effort || fall.e)); pick = { ...(M && { model: M }), ...(E && { effort: E }) }; if (M) base.model = M
     const r = resume ? await call('thread/resume', { threadId: resume, excludeTurns: true, ...base }) : await call('thread/start', base)
-    if (over) return; tid = r.thread.id; on.sid(tid); on.model(r.model); await ready; if (over || stopped) return; sent = true; await say(text, pics)
+    if (over) return; tid = r.thread.id; on.sid(tid); on.model(r.model); await ready; if (over || stopped) return; sent = true; if (pack) await call('thread/compact/start', { threadId: tid }); else await say(text, pics, skill)
   })().catch((e) => fail(toError({ message: e.message }, resetsAt)))
 
   /** 它要点头的事。返回 undefined 是替你放行了，不然就是卡片上的字 */
@@ -152,10 +153,12 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
     const v = vets.get(a.threadId); if (v) return v(m.method, a)
     if (a.threadId && a.threadId !== tid) return
     switch (m.method) {
+      case 'thread/tokenUsage/updated': { const u = a.tokenUsage ?? {}, n = u.last?.totalTokens; if (n >= 0 && u.modelContextWindow > 0) { size = n; on.ctx?.({ n, max: u.modelContextWindow }) } break }
       case 'turn/started': turn = a.turn.id; break
       case 'item/agentMessage/delta': if (told !== a.itemId) { told = a.itemId; heard.add(told); on.block() } on.text(a.delta); break
       case 'item/started': case 'item/completed': {
         if (i.type === 'agentMessage') { if (m.method === 'item/completed' && !heard.has(i.id) && i.text) { told = i.id; heard.add(i.id); on.block(); on.text(i.text) } break }
+        if (i.type === 'contextCompaction') { if (m.method === 'item/started') { full0 = size; on.pack?.() } else on.pack?.({ a: full0, b: size }); break }
         items.set(i.id, i); const l = toSteps(i, cwd), key = (k) => k ? `${i.id}:${k}` : i.id; l.forEach((s, k) => on.step(key(k), s)); if (m.method === 'item/started') break
         const bad = i.status === 'failed' || i.status === 'declined' || !!i.exitCode || !!i.failure, drew = i.type === 'imageGeneration' && !bad && i.savedPath, out = i.type === 'commandExecution' ? i.aggregatedOutput ?? '' : i.type === 'imageGeneration' ? i.revisedPrompt ?? '' : i.error?.message ?? (i.result?.content ?? []).map((c) => c.text ?? '').join('\n')
         l.forEach((_, k) => on.result(key(k), { out: cap(out, 4000), bad, files: i.type === 'fileChange' && !bad ? [toFile(i.changes[k], cwd)] : drew ? [{ p: near(drew, cwd), made: 1, bin: 1, drew: 1, add: 0, del: 0, h: [] }] : [] })); break

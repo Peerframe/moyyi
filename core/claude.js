@@ -41,6 +41,7 @@ export function toStep(name, i, cwd, home = '') {
     case 'WebFetch': return { kind: 'web', x: i.url ?? '' }
     case 'WebSearch': return { kind: 'web', x: i.query ?? '' }
     case 'Task': case 'Agent': return { kind: 'help', x: i.description ?? '' }
+    case 'Skill': return { kind: 'skill', x: i.skill ?? i.command ?? '' }
     case 'AskUserQuestion': return { kind: 'ask', x: i.questions?.[0]?.question ?? '' }
     case 'TodoWrite': case 'ToolSearch': return { kind: 'quiet', x: '' }
     default: if (name.startsWith('mcp__moyyi__')) return { kind: 'app', x: name.slice(12) }; return { kind: 'other', x: name.replace(/^mcp__/, '').replace(/__/g, ' ') }
@@ -54,6 +55,14 @@ function toAsk(r, cwd) {
   // 只有它自己拿不准才来问的，才能选“不再问”；你在 Claude Code 里写过规矩的、碰到外面的，都照样问
   const may = s.kind === 'run' && !r.blocked_path && !r.input.dangerouslyDisableSandbox && /^(other|subcommandResults)$/.test(r.decision_reason_type ?? '') ? kin(s.x, cwd, cwd) : undefined
   return { t, note: s.note, code: s.kind === 'other' ? cap(JSON.stringify(r.input, null, 1), 2000) : s.x, may, risk: s.kind === 'run' ? risk(s.x) : undefined }
+}
+
+/** 上下文用在哪几处。没写归类的旧版本只有总数 */
+const PART = { messages: 'talk', mcp_tools: 'link', mcp_instructions: 'link', memory_files: 'doc', skills: 'skill' }
+function toUse(u) {
+  if (!(u?.rawMaxTokens > 0) || !(u.totalTokens >= 0)) return; const l = (u.categories ?? []).filter((c) => c.kind === 'used' && c.tokens > 0), n = {}
+  for (const c of l) { const k = PART[c.id] ?? 'sys'; n[k] = (n[k] ?? 0) + c.tokens }
+  return { n: u.totalTokens, max: u.rawMaxTokens, at: u.isAutoCompactEnabled === false ? 0 : u.autoCompactThreshold, ...(l.length && { l: ['talk', 'sys', 'link', 'doc', 'skill'].filter((k) => n[k]).map((k) => [k, n[k]]) }) }
 }
 
 /** 改文件的结果 → 一段段加减行 */
@@ -76,9 +85,10 @@ function toError(s, resetsAt) {
  * heard 是你自己说的那句，用来看你说的是哪种语言。ready 好了才把话送过去，程序先启动着，不耽误时间。
  * before 是动手前先问一声的函数，返回一句话就不做这一步；没有插件要听就不传。
  * desk 是 Moyyi 和插件给它用的工具在哪个套接字上，没有就不传。memo 是这个项目记下的约定，跟着说明一起带上。要不要问你由 Moyyi 管，它自己不用再问。
- * on 里的函数收到过程：sid、model、block、text、step、result、ask、unask、end。
+ * skill 是点名要用的技能。pack 是只压缩这段对话，不说话。
+ * on 里的函数收到过程：sid、model、block、text、step、result、ask、unask、end。ctx 是用了多少上下文，做完以后还会再来一次；pack 是在压缩，给了数就是压缩好了。
  */
-export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, perm, model, effort, mute = [], ready, before, desk, memo = '' }, on) {
+export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, perm, model, effort, mute = [], ready, before, desk, memo = '', skill, pack }, on) {
   // 你在连接器里给 Claude Code 关掉的，这一轮就不带
   const base = (PERMS[perm] ?? PERMS.work).map((x) => x === OFF.join(',') ? [...OFF, ...mute.map((n) => `mcp__${n.replace(/[^\w-]/g, '_')}`)].join(',') : x)
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--append-system-prompt', TELL + memo, ...base, '--settings', JSON.stringify(settings(perm, heard, mute)), ...(desk ? ['--mcp-config', JSON.stringify({ mcpServers: { moyyi: { type: 'stdio', ...NC(desk), alwaysLoad: true } } }), '--allowedTools', 'mcp__moyyi'] : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(resume ? ['--resume', resume] : [])]
@@ -86,16 +96,20 @@ export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, per
   const home = env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
   // 自动审查：yes 是你点过头、可以再来一次的，no 是你拒绝过的，acts 是它跑的命令，过了审查的记下来给你看
   const auto = perm === 'auto', watch = perm !== 'view' && perm !== 'free', yes = new Set(), no1 = new Set(), acts = new Map(), same = (i) => i.tool_name + JSON.stringify(i.tool_input ?? {}); let plain = false
-  let err = '', error, over = false, stopped = false, streamed = false, waiting = 0, idle, resetsAt; const asks = new Map()
+  let err = '', error, over = false, stopped = false, streamed = false, waiting = 0, idle, resetsAt, gone = false, peeked = Date.now(); const asks = new Map()
   const send = (o) => { if (!over) p.stdin.write(JSON.stringify(o) + '\n') }
   const kill = (sig) => { try { process.kill(-p.pid, sig) } catch {} }
-  const end = () => { if (over) return; over = true; clearTimeout(idle); on.end(stopped ? undefined : error); p.stdin.end(); setTimeout(kill, 6000, 'SIGTERM').unref(); setTimeout(kill, 9000, 'SIGKILL').unref() }
+  const bye = () => { if (gone) return; gone = true; p.stdin.end(); setTimeout(kill, 6000, 'SIGTERM').unref(); setTimeout(kill, 9000, 'SIGKILL').unref() }
+  // 问它用了多少上下文，不花额度。做完了先告诉你，再等它答完才关；旧版本答不上来，等一会儿也就关了
+  const peek = () => { peeked = Date.now(); send({ type: 'control_request', request_id: 'ctx', request: { subtype: 'get_context_usage', detail: 'summary' } }) }
+  const end = () => { if (over) return; const more = sent && !error && on.ctx; if (more) peek(); over = true; clearTimeout(idle); on.end(stopped ? undefined : error); if (more) setTimeout(bye, 3000).unref(); else bye() }
   // 发布和密钥文件每次都要问，所以能动手的权限都先让它来说一声。它先答应会来问，再把话送过去；答应不了就停下
   let hooked; const hook = (before || watch) && new Promise((ok) => { hooked = ok; setTimeout(ok, 20000, false).unref() }).then((yes) => { if (!yes && !over) { error = before ? { kind: 'other', x: '插件与当前版本的 Claude Code 不兼容', more: '请停用插件，或在设置中更换版本。' } : { kind: 'other', x: auto ? '当前版本的 Claude Code 不支持自动审查' : '当前版本的 Claude Code 无法在操作前确认', more: '请更新 Claude Code，或更换权限。' }; end(); kill('SIGTERM') } })
   let line = Promise.all([ready, hook]), sent = false
   const say = (t, pics = []) => { waiting++; clearTimeout(idle); const content = [...pics.map((p) => ({ type: 'image', source: { type: 'base64', media_type: p.type, data: p.data } })), ...(t ? [{ type: 'text', text: t }] : [])]; line = line.then(() => { if (stopped || over) return; sent = true; send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: '' }) }) }
 
   function got(m) {
+    if (m.type === 'control_response' && m.response?.request_id === 'ctx') { const u = m.response.subtype === 'success' && toUse(m.response.response); if (u) on.ctx?.(u); return over ? bye() : undefined }
     if (over) return
     if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
       const r = m.request, a = toAsk(r, cwd); acts.delete(r.tool_use_id); asks.set(m.request_id, r)
@@ -128,6 +142,9 @@ export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, per
         // 这个模型或账号用不了自动审查时，它会自己退成什么都问；改成工作区内修改，和你说一声
         if (auto && !plain && m.permissionMode !== 'auto') { plain = true; send({ type: 'control_request', request_id: 'plain', request: { subtype: 'set_permission_mode', mode: 'acceptEdits' } }); on.tip?.('当前模型或账号不支持自动审查，本轮按“工作区内修改”运行。') }
       }
+      if (m.subtype === 'status' && m.status === 'compacting') on.pack?.()
+      if (m.subtype === 'status' && m.compact_result && m.compact_result !== 'success') on.pack?.(null)
+      if (m.subtype === 'compact_boundary') { const x = m.compact_metadata ?? {}; on.pack?.({ a: x.pre_tokens, b: x.post_tokens }) }
       // 没登录时它会闷头重试好几分钟，不如马上告诉你
       if (m.subtype === 'api_retry' && /auth/.test(m.error ?? '')) { error = toError('not logged in'); end(); kill('SIGTERM') }
     } else if (m.type === 'stream_event') {
@@ -139,6 +156,7 @@ export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, per
       for (const b of m.message.content) { if (b.type === 'tool_use') { const s = toStep(b.name, b.input ?? {}, cwd, home); if (s.kind === 'run') s.x = trim(s.x, cwd); on.step(b.id, s); streamed = false } else if (b.type === 'text' && !streamed) { on.block(); on.text(b.text) } }
     } else if (m.type === 'user' && Array.isArray(m.message?.content)) {
       for (const b of m.message.content) if (b.type === 'tool_result') { if (acts.delete(b.tool_use_id)) on.vet?.(b.tool_use_id, ''); on.result(b.tool_use_id, { out: cap(flat(b.content).replace(/<\/?tool_use_error>/g, ''), 4000), bad: !!b.is_error, files: b.is_error || note(m.tool_use_result?.filePath, home) ? [] : [toFile(m.tool_use_result, cwd)].filter(Boolean) }) }
+      if (on.ctx && Date.now() - peeked > 15000) peek()
     } else if (m.type === 'result') {
       // 有没审成的步骤时它也报错；那几步已经问过你了，不算没做完
       const told = auto && m.subtype === 'success' && m.errors?.length && m.errors.every((x) => x.includes('[auto_mode_unchecked]'))
@@ -152,7 +170,7 @@ export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, per
   p.on('error', (e) => { error = { kind: 'other', x: '无法启动 Claude Code', more: e.message }; end() })
   p.on('exit', (c) => { if (!over) { error ??= toError(err || `程序意外退出（${c}）`); end() } })
   if (hook) send({ type: 'control_request', request_id: 'hooks', request: { subtype: 'initialize', hooks: { PreToolUse: [{ ...(!auto && { matcher: HOOK }), hookCallbackIds: ['before'], timeout: 86400 }], ...(auto && { PermissionDenied: [{ hookCallbackIds: ['denied'], timeout: 86400 }] }) } } })
-  say(text, pics)
+  say(pack ? '/compact' : skill ? `/${skill.n} ${text}`.trim() : text, pack ? [] : pics)
 
   return {
     hears: true,

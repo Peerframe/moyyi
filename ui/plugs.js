@@ -3,7 +3,7 @@
 const WHEN = tt(() => ({ before: T('Agent 修改文件或运行命令之前'), after: T('每轮对话结束后'), minute: T('每分钟检查一次'), page: T('打开插件页面时'), tools: T('对话中由 Agent 调用') }))
 const EX = tt(() => [[T('推送代码之前先向我确认'), 'before'], [T('等待我超过 10 分钟时发送提醒'), 'minute'], [T('用一个页面列出每次修改的文件'), 'page']]), LOTS = 6 // 多到这个数才有搜索
 /** 打开插件页。给了 id 就点开那个，'+' 是要加一个 */
-function plugs(id) { S.v = 'plugs'; if (id && id !== '+') S.pl = id; else if (!id && narrow()) S.pl = null; if (S.plugs.some((p) => p.id === S.pl)) post({ c: 'plug', do: 'see', p: S.pl }); leave(); if (id === '+') { S.dlg = { k: 'add' }; draw(); focus('pi') } }
+function plugs(id) { S.v = 'plugs'; if (id) S.kind = 'plug'; if (S.kind === 'skill') askSkills(); if (!id && narrow()) S.skl = null; if (id && id !== '+') S.pl = id; else if (!id && narrow()) S.pl = null; if (S.plugs.some((p) => p.id === S.pl)) post({ c: 'plug', do: 'see', p: S.pl }); leave(); if (id === '+') { S.dlg = { k: 'add' }; draw(); focus('pi') } }
 const paged = (id = S.pg) => S.plugs.find((p) => p.id === id && p.on && p.pg)
 /** 左侧和标题里的单色图标：自己带了就用自己的 */
 const mark = (p, w) => p.ic ? h('svg', { width: w ?? 18, height: w ?? 18, viewBox: '0 0 18 18', 'aria-hidden': 'true' }, h('path', { d: p.ic })) : ic(p.pg ? 'page' : 'ext', w)
@@ -36,7 +36,7 @@ function how(p) {
 function plugView() {
   const all = [...S.plugs, ...S.goods], q = (S.pq ?? '').trim().toLowerCase(), hit = (l) => all.length < LOTS || !q ? l : l.filter((x) => `${x.t}\n${x.x ?? ''}`.toLowerCase().includes(q)), mine = hit(S.plugs), more = hit(S.goods), p = S.plugs.find((x) => x.id === S.pl), good = S.goods.find((x) => x.k === S.pl), thin = narrow()
   const row = (x, id, cur, off, ...end) => h('button', { key: id, class: 'nv' + (cur ? ' on' : '') + (off ? ' of' : ''), 'aria-current': cur ? 'page' : undefined, onclick: () => plugs(id) }, h('i', { class: 'gi' }, glyph(x)), h('span', null, C(x.t)), end)
-  return h('div', { key: 'plugs', class: 'xp' }, !all.length || (thin && (p || good)) ? null : h('nav', { key: 'xl', class: 'xl', 'aria-label': T('插件') },
+  return h('div', { key: 'plugs', class: 'xp' }, thin && (p || good) ? null : h('nav', { key: 'xl', class: 'xl', 'aria-label': T('插件') }, kinds(),
     all.length < LOTS ? null : h('label', { key: 'xs', class: 'xs' }, ic('find', 15), h('input', { id: 'xq', autocomplete: 'off', spellcheck: 'false', 'aria-label': T('搜索插件'), placeholder: T('搜索插件'), value: S.pq ?? '', oninput: (e) => { S.pq = e.target.value; draw() }, onkeydown: (e) => { if (e.key === 'Escape' && S.pq && !e.isComposing) { e.stopPropagation(); S.pq = ''; draw() } } })),
     mine.length ? h('h2', { key: T('已添加') }, T('已添加')) : null, mine.map((x) => { const s = how(x); return row(x, x.id, x === p, !x.on, s.run ? h('i', { class: 'sp', role: 'img', 'aria-label': s.n }) : s.new ? h('i', { class: 'un', role: 'img', 'aria-label': s.n }) : s.w ? h('em', { class: s.w }, s.w === 'bad' ? T('异常') : s.n) : null) }),
     more.length ? h('h2', { key: T('内置') }, T('内置')) : null, more.map((x) => row({ ...x, pg: 1 }, x.k, x === good, true, h('small', null, T('未安装')))), q && all.length >= LOTS && !mine.length && !more.length ? h('p', { key: T('无') }, T('没有匹配的插件')) : null),

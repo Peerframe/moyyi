@@ -30,10 +30,10 @@ async function answerCodex(b, r, json, { seen, state, plan, odd }) {
     const input = name === 'Write' ? patch(`*** Add File: ${a.file_path}\n${a.content.replace(/\n$/, '').split('\n').map((l) => '+' + l).join('\n')}`) : name === 'Edit' ? patch(`*** Update File: ${a.file_path}\n@@\n-${a.old_string}\n+${a.new_string}`) : name === 'Mcp' ? `const r = await tools.mcp__${a}(${JSON.stringify(v)}); text(JSON.stringify(r))` : name === 'Drop' ? patch(`*** Delete File: ${a}`) : `const r = await tools.exec_command(${JSON.stringify({ cmd: a.command, yield_time_ms: 30000 })}); text(r)`
     ev('response.output_item.done', { output_index: 1, item: name === 'Ask' ? { type: 'function_call', id: 'fc_' + id, call_id: id1, name: 'request_user_input', arguments: JSON.stringify(a) } : { type: 'custom_tool_call', id: 'ct_' + id, call_id: id1, name: 'exec', namespace: 'functions', input } })
   }
-  ev('response.completed', { response: { id: 'resp_' + id, usage: { input_tokens: 9, input_tokens_details: { cached_tokens: 0 }, output_tokens: 4, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 13 } } }); r.end()
+  ev('response.completed', { response: { id: 'resp_' + id, usage: { input_tokens: state.size || 9, input_tokens_details: { cached_tokens: 0 }, output_tokens: 4, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: (state.size || 9) + 4 } } }); r.end()
 }
 
-/** plan(说的话, 用过几次工具, 全部的话, 哪家, 图片) 决定下一步：{ say, tool }。odd 返回 { code, body } 就当接口出错；state.head 是另外带上的响应头 */
+/** plan(说的话, 用过几次工具, 全部的话, 哪家, 图片) 决定下一步：{ say, tool }。odd 返回 { code, body } 就当接口出错；state.head 是另外带上的响应头，state.size 装作这段对话已经用了多少上下文 */
 export function fakeServer({ plan, odd, state = {} }) {
   const seen = []
   const srv = createServer((q, r) => {
@@ -56,7 +56,7 @@ export function fakeServer({ plan, odd, state = {} }) {
       const main = !!b.tools?.length; if (main) seen.push({ said, n, model: b.model, effort: b.output_config?.effort, out: JSON.stringify(b.messages.flatMap((m) => Array.isArray(m.content) ? m.content : []).findLast((x) => x.type === 'tool_result')?.content ?? ''), told: text(b.system ?? ''), tools: b.tools.map((t) => t.name) })
       const no = odd?.('claude', said, n); if (no) { for (const [k, v] of Object.entries(no.head ?? {})) r.setHeader(k, v); return json(no.code, no.body) }
       const p = main ? plan(said, n, b.messages.map((m) => text(m.content)).join('\n') + '\n', 'claude', pics) : { say: 'ok' }
-      const usage = { input_tokens: 10, output_tokens: 5 }
+      const usage = { input_tokens: state.size || 10, output_tokens: 5 }
       if (!b.stream) return json(200, { id: 'm', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: p.say }], stop_reason: 'end_turn', stop_sequence: null, usage })
       r.writeHead(200, { 'content-type': 'text/event-stream', ...state.head })
       const ev = (type, d) => r.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`)
