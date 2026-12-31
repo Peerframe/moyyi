@@ -68,7 +68,7 @@ function toError(e, at) {
 }
 
 /** 让 Codex 干一轮活。用法和 runClaude 一样，里面走的是 codex app-server：一行一条 JSON 来回说。 */
-export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume, perm, model, effort, fall, light, ready, before, desk }, on) {
+export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume, perm, model, effort, fall, light, ready, before, desk, memo = '' }, on) {
   const p = spawn(bin, ['app-server'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true }), home = env.CODEX_HOME || join(homedir(), '.codex')
   let n = 0, err = '', error, over = false, stopped = false, sent = false, done = false, more = 0, tid, turn, last, told, resetsAt
   let aside = {}; const vets = new Map(), wait = new Map(), asks = new Map(), items = new Map(), heard = new Set(), passed = new Set()
@@ -82,7 +82,7 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
   let pick = {}; const say = async (t, pics) => { const r = await call('turn/start', { threadId: tid, input: input(t, pics), ...pick }); turn = r.turn.id; if (turn !== last) done = false }
   let go = (async () => {
     await call('initialize', { clientInfo: { name: 'moyyi', title: 'Moyyi', version: '1.0.0' }, capabilities: { experimentalApi: true } }); post({ method: 'initialized' })
-    const base = { cwd, approvalsReviewer: 'user', developerInstructions: TELL, ...PERMS[perm] ?? PERMS.work, ...(before && perm === 'free' ? { approvalPolicy: 'untrusted' } : {}) } // 有插件要听时，放手也让它先说一声
+    const base = { cwd, approvalsReviewer: 'user', developerInstructions: TELL + memo, ...PERMS[perm] ?? PERMS.work, ...(before && perm === 'free' ? { approvalPolicy: 'untrusted' } : {}) } // 有插件要听时，放手也让它先说一声
     // 文件夹里只有 CLAUDE.md 时，规矩也照它的来，两家看到的就一样
     const c = await call('config/read', { includeLayers: false }).catch(() => null); base.config = { project_doc_fallback_filenames: [...new Set([...c?.config?.project_doc_fallback_filenames ?? [], 'CLAUDE.md'])] }
     // 只看不改时，插件和外接工具整个关掉

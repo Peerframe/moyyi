@@ -12,6 +12,7 @@ const plan = (ws, more) => (said, n, all, who) => said.includes('接着说') ? {
   { tool: ['Edit', { file_path: join(ws, 'a.txt'), old_string: '旧的', new_string: '新的' }] },
   { tool: ['Write', { file_path: join(ws, 'b.txt'), content: '新建的\n' }] },
   { tool: ['Bash', { command: 'rm -rf ./old', description: '试跑' }] },
+  { tool: ['Mcp', 'moyyi__memory_look', {}] },
   more && { tool: ['Mcp', 'moyyi__moyyi_try'] },
 ].filter(Boolean)[n] ?? { say: '第一句做完了' }
 
@@ -34,6 +35,7 @@ export async function trial({ a, bin, env, plugs, hold }) {
     if (!readFileSync(join(ws, 'a.txt'), 'utf8').includes('新的') || !existsSync(join(ws, 'b.txt'))) why.push('无法修改文件')
     if (!x.z.files.some((f) => f.p === 'a.txt' && f.add === 1) || !x.z.files.some((f) => f.p === 'b.txt')) why.push('无法识别改动')
     if (!asked) why.push('删除文件前不再询问')
+    if (!x.z.parts.some((p) => p.app === 'memory_look' && !p.bad)) why.push('无法使用 Moyyi 提供的工具')
     const y = await turn({ id: x.c.id, text: '接着说' }); if (!y.said?.includes('续上了')) why.push('无法继续之前的对话')
     const got = (f) => P.got.some(f); if (!got((s) => s.kind === 'edit' && s.files.includes(join(ws, 'a.txt'))) || !got((s) => s.kind === 'edit' && s.files.includes(join(ws, 'b.txt')))) miss.push('修改文件前'); if (!got((s) => s.kind === 'run' && /rm -rf/.test(s.command))) miss.push('运行命令前')
     await P.idle(); const bad = new Map([...P.bad].map(([p, w]) => [p.id, { id: p.id, t: p.t, why: w }])); if (more && !got((s) => s.kind === 'tool')) for (const p of P.live('tools')) if (!bad.has(p.id)) bad.set(p.id, { id: p.id, t: p.t, why: '无法使用插件提供的工具' }); if (miss.length) for (const p of P.live('before')) if (!p.spy && !bad.has(p.id)) bad.set(p.id, { id: p.id, t: p.t, why: `${miss.join('、')}不再通知插件` })

@@ -47,7 +47,7 @@ test.describe('插件给 Agent 的工具', { concurrency: 4 }, () => {
     assert.match(await bad('export const tools = { a_b: { about: "x" } }'), /没有写 run/); assert.match(await bad('export const tools = { "A-b": { about: "x", run() {} } }'), /只能用小写/); assert.match(await bad('export const tools = { a_b: { about: "x", read: true, run() { nope() } } }'), /Agent 用 a_b 时出错：nope/)
     assert.equal(await bad('export const tools = { a_b: { about: "x", run() { return "好" } } }'), undefined)
   })
-  it('没有插件要用时，什么都不多带', async ({ talk, done, model }) => { await done(await talk('你好')); assert.doesNotMatch(model.seen.map((x) => String(x.tools)).join(), /moyyi/) })
+  it('没有插件时，只带 Moyyi 自带的几样', async ({ talk, done, model }) => { await done(await talk('你好')); assert.deepEqual([...new Set(model.seen.flatMap((x) => x.tools).filter((t) => /moyyi/.test(t)))].sort(), ['chats_look', 'chats_read', 'memory_add', 'memory_change', 'memory_look', 'memory_remove'].map((k) => `mcp__moyyi__${k}`)) })
   for (const a of ['claude', 'codex']) it(`试新版时也试工具：${a}`, async ({ app }) => { await apps(app); assert.deepEqual(await trial({ a, bin: bins[a], env: app.env, plugs: app.plugs }), { why: undefined, bad: [] }) })
 
   it('现成的没有对话，出错了点“让它改好”，就开一段', async ({ app, until }) => {

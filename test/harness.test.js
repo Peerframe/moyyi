@@ -17,6 +17,11 @@ const it = (name, fn, { max, set, on = true } = {}) => real ? base(name, async (
 const hs = (t, o = {}) => [t, { to: 'harness', ...o }]
 
 test.describe('跟 Harness 说话', { concurrency: 4 }, () => {
+  it('项目记忆和以前的对话：跟另外两家用的是同一份', async ({ app, ws, talk, done, seen, last }) => {
+    const use = (n, a) => `工具：${n} ${JSON.stringify(a)}`; await done(await talk(use('memory_add', { items: ['用 pnpm'] }) + '\n记住')); const c = await done(await talk(...hs(use('memory_look', {})))); assert.match(last(c).parts.find((p) => p.app)?.out ?? '', /#1 用 pnpm/); assert.match(seen().at(-1).system, /#1 用 pnpm/)
+    const d = await done(await talk(...hs(use('chats_look', { find: 'pnpm' }), { perm: 'view' }))); assert.match(last(d).parts.find((p) => p.app)?.out ?? '', /Claude Code，对话/); assert.ok(!seen().at(-1).tools.some((t) => /memory_add/.test(t)), '仅可查看时不给会改的')
+    app.memory.tools(ws)[1].run({ items: ['按钮高 32'] }); await done(await talk('接着', { id: c.id, to: 'harness' })); assert.match(JSON.stringify(seen().at(-1)), /按钮高 32/, '接着旧对话也看得到新记的')
+  })
   it('改文件：过程、改动、待确认、请求次数', async ({ ws, talk, done, last, said }) => {
     const c = await done(await talk(...hs('帮我修好首屏', { perm: 'free' }))), z = last(c); assert.equal(z.err, undefined); assert.equal(z.a, 'harness'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['run', 'edit'])
     assert.ok(existsSync(join(ws, 'hero.css'))); assert.deepEqual(z.files.map((f) => [f.p, f.made, f.add]), [['hero.css', 1, 3]]); assert.equal(c.items.at(-1).k, 'end'); assert.deepEqual(z.use, { n: 3, max: 8 }); assert.equal(c.who.harness.model, 'fake-harness')

@@ -14,8 +14,8 @@ const ic = (n, w = 18) => h('svg', { width: w, height: w, viewBox: '0 0 18 18', 
 /** 离今天几天，昨天是 -1 */
 const days = (ms) => { const n = (x) => new Date(x).setHours(0, 0, 0, 0); return Math.round((n(ms) - n(Date.now())) / 864e5) }
 const hour = (ms) => new Date(ms).toLocaleTimeString(Lang.on === 'en' ? 'en-GB' : 'zh-CN', { hour: '2-digit', minute: '2-digit' }), date = (ms) => Lang.on === 'en' ? new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : new Date(ms).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })
-/** Agent 做的一步。只有画图和放回改动这两种是 Moyyi 写的话，其他是命令和文件名，不翻 */
-const saidOf = (p) => p.kind === 'draw' || p.kind === 'edit' ? C(p.x) : p.x, CL = (x) => (x ?? '').split('、').map((y) => C(y)).join(T('、')), cap = (x) => x && x[0].toUpperCase() + x.slice(1)
+/** Agent 做的一步。画图、放回改动和内置插件的工具名是 Moyyi 写的话，其他是命令和文件名，不翻 */
+const saidOf = (p) => p.kind === 'draw' || p.kind === 'edit' || p.kind === 'app' || p.app ? C(p.x) : p.x, CL = (x) => (x ?? '').split('、').map((y) => C(y)).join(T('、')), cap = (x) => x && x[0].toUpperCase() + x.slice(1)
 /** 换了语言，页面也说一声，读屏软件要靠它 */
 const spoke = () => { document.documentElement.lang = Lang.on === 'en' ? 'en' : 'zh-Hans' }
 /** 恢复的时间。今天只写几点，明天写“明天”，再远写日期 */

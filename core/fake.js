@@ -53,7 +53,7 @@ export function fakeServer({ plan, odd, state = {} }) {
         if (t.trim() || pics.length) { said = t; break }
         if (Array.isArray(m.content) && m.content.some((x) => x.type === 'tool_result')) n++
       }
-      const main = !!b.tools?.length; if (main) seen.push({ said, n, model: b.model, effort: b.output_config?.effort, out: JSON.stringify(b.messages.flatMap((m) => Array.isArray(m.content) ? m.content : []).findLast((x) => x.type === 'tool_result')?.content ?? ''), tools: b.tools.map((t) => t.name) })
+      const main = !!b.tools?.length; if (main) seen.push({ said, n, model: b.model, effort: b.output_config?.effort, out: JSON.stringify(b.messages.flatMap((m) => Array.isArray(m.content) ? m.content : []).findLast((x) => x.type === 'tool_result')?.content ?? ''), told: text(b.system ?? ''), tools: b.tools.map((t) => t.name) })
       const no = odd?.('claude', said, n); if (no) { for (const [k, v] of Object.entries(no.head ?? {})) r.setHeader(k, v); return json(no.code, no.body) }
       const p = main ? plan(said, n, b.messages.map((m) => text(m.content)).join('\n') + '\n', 'claude', pics) : { say: 'ok' }
       const usage = { input_tokens: 10, output_tokens: 5 }

@@ -75,13 +75,13 @@ function toError(s, resetsAt) {
  * 让 Claude Code 干一轮活。直接用你电脑上的 claude 程序，一行一条 JSON 来回说。
  * heard 是你自己说的那句，用来看你说的是哪种语言。ready 好了才把话送过去，程序先启动着，不耽误时间。
  * before 是动手前先问一声的函数，返回一句话就不做这一步；没有插件要听就不传。
- * desk 是插件给它用的工具在哪个套接字上，没有就不传。要不要问你由 Moyyi 管，它自己不用再问。
+ * desk 是 Moyyi 和插件给它用的工具在哪个套接字上，没有就不传。memo 是这个项目记下的约定，跟着说明一起带上。要不要问你由 Moyyi 管，它自己不用再问。
  * on 里的函数收到过程：sid、model、block、text、step、result、ask、unask、end。
  */
-export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, perm, model, effort, mute = [], ready, before, desk }, on) {
+export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, perm, model, effort, mute = [], ready, before, desk, memo = '' }, on) {
   // 你在连接器里给 Claude Code 关掉的，这一轮就不带
   const base = (PERMS[perm] ?? PERMS.work).map((x) => x === OFF.join(',') ? [...OFF, ...mute.map((n) => `mcp__${n.replace(/[^\w-]/g, '_')}`)].join(',') : x)
-  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--append-system-prompt', TELL, ...base, '--settings', JSON.stringify(settings(perm, heard, mute)), ...(desk ? ['--mcp-config', JSON.stringify({ mcpServers: { moyyi: { type: 'stdio', ...NC(desk), alwaysLoad: true } } }), '--allowedTools', 'mcp__moyyi'] : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(resume ? ['--resume', resume] : [])]
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--append-system-prompt', TELL + memo, ...base, '--settings', JSON.stringify(settings(perm, heard, mute)), ...(desk ? ['--mcp-config', JSON.stringify({ mcpServers: { moyyi: { type: 'stdio', ...NC(desk), alwaysLoad: true } } }), '--allowedTools', 'mcp__moyyi'] : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(resume ? ['--resume', resume] : [])]
   const p = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
   const home = env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
   // 自动审查：yes 是你点过头、可以再来一次的，no 是你拒绝过的，acts 是它跑的命令，过了审查的记下来给你看

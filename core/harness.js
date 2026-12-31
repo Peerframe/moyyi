@@ -41,7 +41,7 @@ function toError(m, max) {
  * 让 Moyyi 自己的内核干一轮活。用法和 runClaude 一样，里面走的是 moyyi-harness serve：一行一条 JSON 来回说。
  * 它按量计费，一轮最多请求几次写在它自己的设置里。每次改文件、跑命令都会先问这里：该放行的替你放行，别的问你。
  */
-export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready, before, desk }, on) {
+export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready, before, desk, memo = '' }, on) {
   const p = spawn(bin, ['serve'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
   let err = '', error, over = false, stopped = false, sent = false, said = 0, n = 0, max = 0, used = 0; const ids = new Map(), calls = new Map(), asks = new Set()
   const post = (o) => { if (!over) p.stdin.write(JSON.stringify(o) + '\n') }, kill = (sig) => { try { process.kill(-p.pid, sig) } catch {} }
@@ -84,7 +84,7 @@ export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready
   lines(p.stdout, got); p.stderr.on('data', (d) => { err = (err + d).slice(-2000) }); p.stdin.on('error', () => {})
   const fail = (more) => { if (over) return; error = { kind: 'other', x: 'Harness 未能完成', more }; end(); kill('SIGTERM') }
   p.on('error', (e) => fail(e.message)); p.on('exit', (c) => fail(err || `程序意外退出（${c}）`))
-  Promise.resolve(ready).then(() => { if (over || stopped) return; sent = true; post({ type: 'start', workspace: cwd, permission: perm, text: blind(text, pics), note: NOTE, ...(resume && { resume }), ...(desk && { tools: NC(desk) }) }) })
+  Promise.resolve(ready).then(() => { if (over || stopped) return; sent = true; post({ type: 'start', workspace: cwd, permission: perm, text: blind(text, pics), note: NOTE + memo, ...(resume && { resume }), ...(desk && { tools: NC(desk) }) }) })
 
   const api = {
     say: (t, l) => { if (over || stopped || !sent) return false; said++; post({ type: 'say', text: blind(t, l) }); return true },

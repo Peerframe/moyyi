@@ -6,7 +6,7 @@ const GOOD = "export async function before(step, moyyi) { moyyi.state.n = (moyyi
 /** 按用户说的话决定下一步。n 是这一轮已经用过几次工具。 */
 export function plan(whole, n, all, ws, cfg, who) {
   // 接力时你的话前后会带上规矩和前情，这里只看真正要做的那句
-  const relay = /<relay>/.test(whole), said = whole.replace(/<(relay|plugin)>[\s\S]*?<\/\1>/g, '').replace(/^[\s\S]*<\/earlier>/, '').trim()
+  const relay = /<relay>/.test(whole), said = whole.replace(/<(relay|plugin|project-memory)>[\s\S]*?<\/\1>/g, '').replace(/^[\s\S]*<\/earlier>/, '').trim()
   const sh = (command, say = '') => ({ say, tool: ['Bash', { command, description: '测试' }] })
   const write = (file_path, content, say = '') => ({ say, tool: ['Write', { file_path, content }] })
   if (/<plugin>/.test(whole) && /一页/.test(all)) return [write('index.mjs', "export const about = '记下改过几个文件。'\nexport async function after(t, m) { m.state.n = (m.state.n ?? 0) + t.files.length }\nexport async function page(a, m) { return m.state.n ?? 0 }\n"), write('page.html', '<title>改了几个</title><p>一共 <b id=n></b> 个</p><script>moyyi.onchange = async () => { n.textContent = await moyyi.ask() }; moyyi.onchange()</script>')][n] ?? { say: '写好了。' }

@@ -1,10 +1,12 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { copyable, LINK, linkOf, plain, shown } from './link.js'
 import { execFile } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join } from 'node:path'
 import { AG, FREE } from './agents.js'
 import { desk } from './desk.js'
+import { Memory } from './memory.js'
+import { past } from './past.js'
 import { risk } from './risk.js'
 import { room, size } from './room.js'
 import { inside } from './safe.js'
@@ -66,7 +68,7 @@ export class App {
     // 通知由系统显示，不经过界面，在这里就换成英文
     const emit = (m) => { if (m.e === 'tip' || m.e === 'call') { speak(this.lang()); m = { ...m, t: C(m.t), x: C(m.x) } } out(m) }; this.sys = lang
     Object.assign(this, { store, emit, bins, env, plugs, keep, since: new Map(), agents: {}, out: {}, left: {}, runs: new Map(), snaps: new Map(), dirty: new Map(), acts: new Map(), n: 0, trees: new Trees(trees, env) })
-    store.told = (why) => emit({ e: 'disk', why }); this.space = new Space(store, emit)
+    store.told = (why) => emit({ e: 'disk', why }); this.space = new Space(store, emit); this.memory = new Memory(store)
     this.set = { ws: [], perm: 'work', to: 'claude', look: 'auto', size: 'm', send: 'enter', limit: 'ask', lang: 'auto', paid: 'off', ...store.read('settings.json', {}) }; this.set.tell = { ...TELL, ...this.set.tell }
     // 以前只有 Claude Code 能选模型
     this.set.mod ??= this.set.model ? { claude: { m: this.set.model } } : {}; delete this.set.model; this.mods = store.read('models.json', {})
@@ -240,7 +242,7 @@ export class App {
       S.ws = S.ws.includes(go) ? S.ws.filter((p) => p !== path) : S.ws.includes(path) ? S.ws.map((p) => p === path ? go : p) : [go, ...S.ws]
     }
     const p = go ?? path, n = String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 40), names = { ...S.names }; if (go) delete names[path]; if (!n || n === basename(p)) delete names[p]; else names[p] = n; S.names = names
-    this.keepSet(); this.plugs?.moved(); if (go) { if (mine.some((c) => c.tree?.dir)) this.trees.moved(go); this.space.moved(path, go); this.emit({ e: 'moved', from: path, to: go }) } this.all()
+    this.keepSet(); this.plugs?.moved(); if (go) { if (mine.some((c) => c.tree?.dir)) this.trees.moved(go); this.space.moved(path, go); this.memory.moved(path, go); this.emit({ e: 'moved', from: path, to: go }) } this.all()
   }
   /** 删掉一段对话。是写插件的，插件和它存的东西一起进废纸篓 */
   del(c) { if (this.busy(c)) return; this.space.keep(c, [...this.chats.values()]); if (c.tree?.dir) this.leave(c); this.chats.delete(c.id); this.store.remove(c.id); this.emit({ e: 'gone', id: c.id }); const p = c.plug && this.plugs?.get(c.plug); if (p) this.emit({ e: 'trash', path: this.plugs.remove(p) }) }
@@ -294,14 +296,15 @@ export class App {
       if (ok !== true) { run.held.set(tool, { t: p.t, x: '已拒绝' }); return `插件“${p.t}”没有跑成，用户决定先不做这一步。${ok || ''}` } run.skip.add(p.id)
     }
   }
-  /** 把插件的工具递给 Agent。要先问你的，你点了头才做；完全放手就不问 */
-  tools(c, perm, get) {
-    const P = this.plugs, D = desk(() => P.offer(perm === 'view'), async (n, a) => {
-      const run = get(), t = (await D.all).find((x) => x.n === n); if (!t?.p.on) return { bad: '插件已停用' }
-      if (t.ask && perm !== 'free') {
-        const q = await P.call(t.p, 'nod', { k: t.k, a }); if (q.bad) return q
-        if (q.v) { const ok = await this.poll(c, run, [...run.steps].findLast(([, { p }]) => p.on && p.app === n)?.[0], q.v); if (ok !== true) return { bad: NO + (ok ? `他说：${ok}` : '') } }
-      }
+  /** Moyyi 自带给 Agent 的工具：项目记忆、以前的对话。写插件时不带 */
+  own(c, perm) { return c.plug ? [] : [...this.memory.tools(c.ws), ...past(c.ws, () => [...this.chats.values()], () => c.job)].filter((t) => perm !== 'view' || t.read) }
+  /** 把自带的和插件的工具递给 Agent。要先问你的，你点了头才做；完全放手就不问 */
+  tools(c, perm, get, own) {
+    const P = this.plugs, D = desk(async () => { const all = [...own]; for (const t of await P?.offer(perm === 'view').catch(() => []) ?? []) { let n = t.n, i = 2; while (all.some((x) => x.n === n)) n = `${t.n}_${i++}`; all.push({ ...t, n }) } return all }, async (n, a) => {
+      const run = get(), t = (await D.all).find((x) => x.n === n), nod = async (q) => { const ok = await this.poll(c, run, [...run.steps].findLast(([, { p }]) => p.on && p.app === n)?.[0], q); return ok === true ? undefined : { bad: NO + (ok ? `他说：${ok}` : '') } }
+      if (own.includes(t)) try { const q = perm !== 'free' && t.ask?.(a, c.items.findLast((z) => z.k === 'me')?.x ?? ''); return (q && await nod(q)) || t.run(a) } catch (e) { return { bad: e.message } }
+      if (!t?.p.on) return { bad: '插件已停用' }
+      if (t.ask && perm !== 'free') { const q = await P.call(t.p, 'nod', { k: t.k, a }); if (q.bad) return q; const no = q.v && await nod(q.v); if (no) return no }
       const me = c.items.findLast((z) => z.k === 'me' && z.att?.some((x) => x.f)), r = await P.call(t.p, 'tool', { k: t.k, a, c: { pics: (me?.att ?? []).filter((x) => x.f).map((x) => this.store.picAt(c.id, x.f)), ws: spot(c), agent: run.a, chat: c.t } }); if (r.bad) return r
       const g = r.v.go, z = run.cur; if (g && t.p.pg) { const o = (z.go ??= []).find((x) => x.p === t.p.id && x.id === g.id); if (o) { o.t = g.t; o.n += g.n } else z.go.push({ p: t.p.id, ...g }); this.item(c, z) } return r.v.text
     }); return D
@@ -488,17 +491,19 @@ export class App {
     const cwd = spot(c); if (!there(cwd)) return this.grow(c, who, perm, { text, pics }, lost)
     const steps = new Map(), snap = perm === 'view' ? undefined : this.snap(cwd), ready = snap?.before(), segs = new Set(), w = c.who[who] ??= {}; if (lost) { delete w.sid; delete w.at }
     const mod = this.mod(c, who); if (mod.m || mod.e) w.mod = 1
+    // 这个项目记下的约定。接着旧对话时，Claude Code 和 Codex 用的还是当时的说明，所以变了就跟着这句话再带一次；Harness 每次都读新的
+    const memo = c.plug ? '' : this.memory.note(c.ws), mark = memo && createHash('sha1').update(memo).digest('hex').slice(0, 12); if (w.sid && !AG[who].paid && (w.memo ?? '') !== mark) text = `${memo.trim() || '<project-memory>\n用户清空了这个项目记下的约定，之前的不再算数。\n</project-memory>'}\n\n${text}`
     // 它有了动静，才算看过前面这些
-    const seen = () => { w.at = run.cur.id }
-    const before = perm !== 'view' && this.plugs?.live('before').length ? (s, tool) => this.gate(c, run, s, tool) : undefined, tools = this.plugs?.live('tools').length ? this.tools(c, perm, () => run) : undefined
-    const run = AG[who].run({ bin: this.bins[who], cwd, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at }, {
+    const seen = () => { w.at = run.cur.id; if (mark) w.memo = mark; else delete w.memo }
+    const before = perm !== 'view' && this.plugs?.live('before').length ? (s, tool) => this.gate(c, run, s, tool) : undefined, own = this.own(c, perm), tools = own.length || this.plugs?.live('tools').length ? this.tools(c, perm, () => run, own) : undefined
+    const run = AG[who].run({ bin: this.bins[who], cwd, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at, memo }, {
       quota: (l) => { this.left[who] = { at: Date.now(), l: l.map((x) => ({ ...x, p: Math.max(0, Math.round(x.p)) })) }; this.seen() },
       sid: (s) => { w.sid = s }, model: (m) => { w.model = m; this.emit({ e: 'model', id: c.id, a: who, model: m }) },
       // 按量计费的，记下这一段请求了几次
       used: (n, max) => { const z = run.cur, rest = [...run.bill].reduce((s, [y, k]) => y === z ? s : s + k, 0); run.bill.set(z, n - rest); z.use = { n: n - rest, max }; this.item(c, z) },
       block: () => { seen(); run.cur.parts.push({ x: '' }); this.item(c, run.cur) },
       text: (d) => { const l = run.cur.parts; if (l.at(-1)?.x === undefined || l.at(-1).kind) l.push({ x: '' }); l.at(-1).x += d; this.item(c, run.cur) },
-      step: (id, s) => { if (steps.has(id)) return; seen(); const p = { ...s, on: 1, at: Date.now() }; if (s.kind === 'app') { p.app = s.x; tools?.all.then((l) => { p.x = l.find((t) => t.n === s.x)?.t ?? s.x; this.item(c, run.cur) }) } steps.set(id, { p, z: run.cur }); run.cur.parts.push(p); this.item(c, run.cur) },
+      step: (id, s) => { if (steps.has(id)) return; seen(); const p = { ...s, on: 1, at: Date.now() }; if (s.kind === 'app') { const o = own.find((t) => t.n === s.x); p.app = s.x; if (o) Object.assign(p, { kind: 'other', x: o.t }); else tools?.all.then((l) => { p.x = l.find((t) => t.n === s.x)?.t ?? s.x; this.item(c, run.cur) }) } steps.set(id, { p, z: run.cur }); run.cur.parts.push(p); this.item(c, run.cur) },
       result: (id, r) => {
         const s = steps.get(id); if (!s) return; s.end = 1; delete s.p.on; s.p.ms = Date.now() - s.p.at; delete s.p.at; if (s.p.kind !== 'ask') s.p.out = r.out; if (r.bad) s.p.bad = 1; const own = id.split(':')[0], held = run.held.get(own); if (held) { s.p.said = 3; s.p.by = held.t; s.p.out = held.x }
         // 改了文件却没先来问，说明插件被绕过去了，得让你知道
