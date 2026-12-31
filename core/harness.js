@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { relative, resolve } from 'node:path'
 import { NC } from './desk.js'
-import { risk } from './risk.js'
+import { keyed, risk } from './risk.js'
 import { inside, justReads, kin } from './safe.js'
 import { cmdTitle, NOTE } from './say.js'
 import { ask, cap, lines, version } from './util.js'
@@ -53,8 +53,8 @@ export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready
   /** 这一步要不要问你。返回 undefined 是替你放行了，不然就是卡片上的字 */
   function toAsk(m) {
     const d = m.detail; if (perm === 'free' || m.tool === 'shell_stop') return
-    if (m.tool === 'shell') { const x = String(d.command ?? ''), at = resolve(cwd, String(d.cwd ?? '.')); return justReads(x, at, cwd) ? undefined : { t: cmdTitle(x), code: x, risk: risk(x), may: kin(x, at, cwd) } }
-    if (typeof d.path === 'string') { const f = resolve(cwd, d.path), out = !inside(f, cwd), gone = d.after === null; return out || gone || /^\.(git|codex|agents|claude)(\/|$)/i.test(relative(cwd, f)) ? { t: out ? '请求修改工作区外的文件' : gone ? '请求删除文件' : '请求修改文件', code: `${gone ? '删除' : '修改'} ${near(d.path, cwd)}` } : undefined }
+    if (m.tool === 'shell') { const x = String(d.command ?? ''), at = resolve(cwd, String(d.cwd ?? '.')); return justReads(x, at, cwd) ? undefined : { t: cmdTitle(x), why: keyed({ command: x }), code: x, risk: risk(x), may: kin(x, at, cwd) } }
+    if (typeof d.path === 'string') { const f = resolve(cwd, d.path), out = !inside(f, cwd), gone = d.after === null, why = keyed({ files: [f] }); return out || gone || why || /^\.(git|codex|agents|claude)(\/|$)/i.test(relative(cwd, f)) ? { t: out ? '请求修改工作区外的文件' : gone ? '请求删除文件' : '请求修改文件', why, code: `${gone ? '删除' : '修改'} ${near(d.path, cwd)}` } : undefined }
     return { t: `请求使用 ${m.tool.replace(/^mcp__/, '').replace(/__/g, ' ')}`, note: undefined, code: cap(JSON.stringify(d, null, 1), 2000) }
   }
   async function asked(m) {

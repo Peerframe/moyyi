@@ -17,6 +17,11 @@ const it = (name, fn, { max, set, on = true } = {}) => real ? base(name, async (
 const hs = (t, o = {}) => [t, { to: 'harness', ...o }]
 
 test.describe('跟 Harness 说话', { concurrency: 4 }, () => {
+  it('密钥文件它自己就不写；用命令动密钥文件、部署都先问，完全权限不问', async ({ app, ws, talk, done, ask, last }) => {
+    const no = async (c, a) => { await app.do({ c: 'answer', id: c.id, ask: a.id, ok: false }); await done(c) }, e = await done(await talk(...hs('补丁：.env=甲', { perm: 'free' }))); assert.ok(last(e).parts.find((p) => p.kind === 'edit').bad); assert.ok(!existsSync(join(ws, '.env')))
+    const c = await talk(...hs('跑：touch .env')), a = await ask(c); assert.equal(a.why, '涉及密钥文件的操作不会自动批准，每次都由你决定。'); assert.equal(a.may, undefined); await no(c, a); assert.ok(!existsSync(join(ws, '.env')))
+    writeFileSync(join(ws, 'deploy.sh'), 'touch 上线了\n', { mode: 0o755 }); const d = await talk(...hs('跑：./deploy.sh')), b = await ask(d); assert.ok(b.risk.l.some(([k]) => k === 'out')); await no(d, b); assert.ok(!existsSync(join(ws, '上线了'))); await done(await talk(...hs('跑：sh deploy.sh', { perm: 'free' }))); assert.ok(existsSync(join(ws, '上线了')))
+  })
   it('项目记忆和以前的对话：跟另外两家用的是同一份', async ({ app, ws, talk, done, seen, last }) => {
     const use = (n, a) => `工具：${n} ${JSON.stringify(a)}`; await done(await talk(use('memory_add', { items: ['用 pnpm'] }) + '\n记住')); const c = await done(await talk(...hs(use('memory_look', {})))); assert.match(last(c).parts.find((p) => p.app)?.out ?? '', /#1 用 pnpm/); assert.match(seen().at(-1).system, /#1 用 pnpm/)
     const d = await done(await talk(...hs(use('chats_look', { find: 'pnpm' }), { perm: 'view' }))); assert.match(last(d).parts.find((p) => p.app)?.out ?? '', /Claude Code，对话/); assert.ok(!seen().at(-1).tools.some((t) => /memory_add/.test(t)), '仅可查看时不给会改的')

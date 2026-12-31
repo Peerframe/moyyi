@@ -14,8 +14,8 @@ const { spawn } = require('node:child_process'), a = process.argv.slice(2), how 
 if (a[0] === '--version') { console.log('${v} (Claude Code)'); process.exit() }
 if (how === 'dead') { console.error('新版打不开'); process.exit(1) }
 if (how === 'loose') a[a.indexOf('--settings') + 1] = '{}'
-const p = spawn('${bins.claude}', a, { stdio: [how === 'mute' ? 'pipe' : 'inherit', 'inherit', 'inherit'] }); p.on('exit', (c) => process.exit(c ?? 0))
-if (how === 'mute') { let b = ''; process.stdin.on('data', (d) => { b += d; let i; while ((i = b.indexOf('\\n')) >= 0) { const m = JSON.parse(b.slice(0, i)); b = b.slice(i + 1); if (m.request?.hooks) m.request.hooks = {}; p.stdin.write(JSON.stringify(m) + '\\n') } }).on('end', () => p.stdin.end()) }
+const odd = how === 'mute' || how === 'loose', p = spawn('${bins.claude}', a, { stdio: [odd ? 'pipe' : 'inherit', 'inherit', 'inherit'] }); p.on('exit', (c) => process.exit(c ?? 0))
+if (odd) { let b = ''; process.stdin.on('data', (d) => { b += d; let i; while ((i = b.indexOf('\\n')) >= 0) { const m = JSON.parse(b.slice(0, i)); b = b.slice(i + 1); if (how === 'mute' && m.request?.hooks) m.request.hooks = {}; if (how === 'loose' && m.response?.response?.hookSpecificOutput?.permissionDecision === 'ask') m.response.response = {}; p.stdin.write(JSON.stringify(m) + '\\n') } }).on('end', () => p.stdin.end()) }
 `
 const NOTE = "export const before = async (s, m) => { m.state.n = (m.state.n ?? 0) + 1 }"
 /** 装一个 1.0.0，再开 Moyyi */

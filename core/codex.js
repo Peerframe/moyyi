@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { NC } from './desk.js'
-import { must, refusal, risk } from './risk.js'
+import { keyed, must, refusal, risk, secret } from './risk.js'
 import { inside, justReads, kin, lex } from './safe.js'
 import { chosen, cmdTitle, NOTE } from './say.js'
 import { ask, cap, lines, talk, version } from './util.js'
@@ -98,10 +98,10 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
   /** 它要点头的事。返回 undefined 是替你放行了，不然就是卡片上的字 */
   function toAsk(m, a) {
     if (perm === 'free') return
-    if (m === 'item/commandExecution/requestApproval') { const x = bare(a.command ?? ''); if (a.kind !== 'stdin' && !a.networkApprovalContext && justReads(x, a.cwd ?? cwd, cwd, home)) return; return { t: cmdTitle(x), note: a.reason ?? undefined, code: x || '（没有给出命令）', risk: risk(x), may: a.kind === 'stdin' || a.reason || a.networkApprovalContext || a.additionalPermissions ? undefined : kin(x, a.cwd ?? cwd, cwd) } }
+    if (m === 'item/commandExecution/requestApproval') { const x = bare(a.command ?? ''); if (a.kind !== 'stdin' && !a.networkApprovalContext && justReads(x, a.cwd ?? cwd, cwd, home)) return; return { t: cmdTitle(x), why: keyed({ command: x }), note: a.reason ?? undefined, code: x || '（没有给出命令）', risk: risk(x), may: a.kind === 'stdin' || a.reason || a.networkApprovalContext || a.additionalPermissions ? undefined : kin(x, a.cwd ?? cwd, cwd) } }
     const l = items.get(a.itemId)?.changes ?? [], all = l.flatMap((c) => [c.path, c.kind?.move_path]).filter(Boolean).map((x) => resolve(cwd, x)), out = all.some((x) => !inside(x, cwd)), gone = l.some((c) => c.kind?.type === 'delete')
-    if (all.length && !out && !gone && !a.grantRoot && !all.some((x) => /^\.(git|codex|agents|claude)(\/|$)/.test(relative(cwd, x)))) return
-    return { t: out ? '请求修改工作区外的文件' : gone ? '请求删除文件' : '请求修改文件', note: a.reason ?? undefined, code: l.map((c) => `${{ add: '新建', delete: '删除' }[c.kind?.type] ?? '修改'} ${near(c.path, cwd)}${c.kind?.move_path ? ` → ${near(c.kind.move_path, cwd)}` : ''}`).join('\n') || a.grantRoot || '（未指明文件）' }
+    if (all.length && !out && !gone && !a.grantRoot && !all.some(secret) && !all.some((x) => /^\.(git|codex|agents|claude)(\/|$)/.test(relative(cwd, x)))) return
+    return { t: out ? '请求修改工作区外的文件' : gone ? '请求删除文件' : '请求修改文件', why: keyed({ files: all }), note: a.reason ?? undefined, code: l.map((c) => `${{ add: '新建', delete: '删除' }[c.kind?.type] ?? '修改'} ${near(c.path, cwd)}${c.kind?.move_path ? ` → ${near(c.kind.move_path, cwd)}` : ''}`).join('\n') || a.grantRoot || '（未指明文件）' }
   }
   /** 让 Codex 自己看一眼这条命令。返回 { ok, why }，问不到就返回 undefined，改成问你 */
   async function vet(x, a) {
@@ -121,7 +121,7 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
     }
     if (run || m === 'item/fileChange/requestApproval') { const x = toAsk(m, a); if (!x) return reply({ decision: 'accept' })
       if (perm === 'auto') {
-        const cmd = run && a.kind !== 'stdin' ? bare(a.command ?? '') : ''; x.why = cmd ? must(cmd) : x.t === '请求删除文件' ? '删除文件不会自动批准，每次都由你决定。' : undefined
+        const cmd = run && a.kind !== 'stdin' ? bare(a.command ?? '') : ''; x.why = cmd ? must(cmd) : x.t === '请求删除文件' ? '删除文件不会自动批准，每次都由你决定。' : x.why
         if (cmd && !x.why) { if (x.may) { on.vet?.(a.itemId, ''); return reply({ decision: 'accept' }) } on.vet?.(a.itemId); const v = await vet(cmd, a); if (over || stopped) return; if (v?.ok) { on.vet?.(a.itemId, v.why); return reply({ decision: 'accept' }) } x.why = refusal(v?.why); on.vet?.(a.itemId, null) } delete x.may
       }
       asks.set(String(id), (ok) => reply({ decision: ok ? 'accept' : 'decline' })); return on.ask(String(id), a.itemId, x) }

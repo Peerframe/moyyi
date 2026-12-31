@@ -289,7 +289,7 @@ export class App {
       if (run.skip.has(p.id)) continue
       const r = await this.plugs.call(p, 'before', step)
       // 它要先问你：你点了头，这一步就不再问第二遍
-      if (r.v?.ask) { const ok = await this.poll(c, run, tool, { t: `插件“${p.t}”请求确认`, note: r.v.ask, code, risk: s.command && risk(s.command) }); if (ok === true) { run.nod.set(tool, code); continue } run.held.set(tool, { t: p.t, x: '已拒绝' }); return NO + (ok ? `他说：${ok}` : '') }
+      if (r.v?.ask) { const ok = await this.poll(c, run, tool, { t: `插件“${p.t}”请求确认`, note: r.v.ask, code, risk: s.command && risk(s.command) }); if (ok === true) { run.nod.set(tool, s.command ?? true); continue } run.held.set(tool, { t: p.t, x: '已拒绝' }); return NO + (ok ? `他说：${ok}` : '') }
       if (r.v) { run.held.set(tool, { t: p.t, x: r.v }); return HELD(p.t, r.v) } if (!r.bad) continue
       // 它没跑成，就不知道这一步该不该做，问你。你说做，这一轮就先不用它
       const ok = await this.poll(c, run, tool, { t: `插件“${p.t}”运行出错，是否继续？`, note: '允许后，本轮会跳过此插件。', code: `${code}\n\n${r.bad}` })
@@ -512,7 +512,7 @@ export class App {
         this.item(c, s.z)
       },
       ask: (id, tool, a) => {
-        if (a.code !== undefined && run.nod.get(tool) === a.code && !(who === 'codex' && a.note)) return run.answer(id, true) // 插件刚替它问过，问的就是这一条。要出沙箱的照样再问
+        if (a.code !== undefined && [a.code, true].includes(run.nod.get(tool)) && !(who === 'codex' && a.note)) return run.answer(id, true) // 插件刚替它问过，问的就是这一步。要出沙箱的照样再问
         if (this.known(c, a)) { const s = steps.get(tool); if (s) s.p.said = 4; return run.answer(id, true) }
         this.rest(run.cur, true); run.cur.asks.push({ id, tool, ...a }); this.item(c, run.cur); this.list(c); this.ring(c, a.qs ? `${n}：${a.t}` : `${n} ${a.t}`)
       },

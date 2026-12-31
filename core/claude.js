@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import { NC } from './desk.js'
-import { must, refusal, risk } from './risk.js'
+import { keyed, must, refusal, risk } from './risk.js'
 import { justReads, kin } from './safe.js'
 import { chosen, cmdTitle, NO, NOTE } from './say.js'
 import { ask, cap, lines, talk, version } from './util.js'
@@ -85,13 +85,13 @@ export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, per
   const p = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
   const home = env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
   // 自动审查：yes 是你点过头、可以再来一次的，no 是你拒绝过的，acts 是它跑的命令，过了审查的记下来给你看
-  const auto = perm === 'auto', yes = new Set(), no1 = new Set(), acts = new Map(), same = (i) => i.tool_name + JSON.stringify(i.tool_input ?? {}); let plain = false
+  const auto = perm === 'auto', watch = perm !== 'view' && perm !== 'free', yes = new Set(), no1 = new Set(), acts = new Map(), same = (i) => i.tool_name + JSON.stringify(i.tool_input ?? {}); let plain = false
   let err = '', error, over = false, stopped = false, streamed = false, waiting = 0, idle, resetsAt; const asks = new Map()
   const send = (o) => { if (!over) p.stdin.write(JSON.stringify(o) + '\n') }
   const kill = (sig) => { try { process.kill(-p.pid, sig) } catch {} }
   const end = () => { if (over) return; over = true; clearTimeout(idle); on.end(stopped ? undefined : error); p.stdin.end(); setTimeout(kill, 6000, 'SIGTERM').unref(); setTimeout(kill, 9000, 'SIGKILL').unref() }
-  // 它先答应会来问，再把话送过去；答应不了就停下，不让插件白开着
-  let hooked; const hook = (before || auto) && new Promise((ok) => { hooked = ok; setTimeout(ok, 20000, false).unref() }).then((yes) => { if (!yes && !over) { error = before ? { kind: 'other', x: '插件与当前版本的 Claude Code 不兼容', more: '请停用插件，或在设置中更换版本。' } : { kind: 'other', x: '当前版本的 Claude Code 不支持自动审查', more: '请更新 Claude Code，或更换权限。' }; end(); kill('SIGTERM') } })
+  // 发布和密钥文件每次都要问，所以能动手的权限都先让它来说一声。它先答应会来问，再把话送过去；答应不了就停下
+  let hooked; const hook = (before || watch) && new Promise((ok) => { hooked = ok; setTimeout(ok, 20000, false).unref() }).then((yes) => { if (!yes && !over) { error = before ? { kind: 'other', x: '插件与当前版本的 Claude Code 不兼容', more: '请停用插件，或在设置中更换版本。' } : { kind: 'other', x: auto ? '当前版本的 Claude Code 不支持自动审查' : '当前版本的 Claude Code 无法在操作前确认', more: '请更新 Claude Code，或更换权限。' }; end(); kill('SIGTERM') } })
   let line = Promise.all([ready, hook]), sent = false
   const say = (t, pics = []) => { waiting++; clearTimeout(idle); const content = [...pics.map((p) => ({ type: 'image', source: { type: 'base64', media_type: p.type, data: p.data } })), ...(t ? [{ type: 'text', text: t }] : [])]; line = line.then(() => { if (stopped || over) return; sent = true; send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: '' }) }) }
 
@@ -99,7 +99,8 @@ export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, per
     if (over) return
     if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
       const r = m.request, a = toAsk(r, cwd); acts.delete(r.tool_use_id); asks.set(m.request_id, r)
-      if (auto && !a.qs && !plain) { a.why = (r.tool_name === 'Bash' && must(r.input?.command)) || (r.decision_reason_type === 'classifier' ? refusal(r.decision_reason) : undefined); delete a.may }
+      const t = r.input ?? {}, f = t.file_path ?? t.notebook_path; if (watch && GATED.test(r.tool_name)) a.why = keyed(r.tool_name === 'Bash' ? { command: t.command } : { files: f ? [f] : [] })
+      if (auto && !a.qs && !plain) { a.why = (r.tool_name === 'Bash' && must(t.command)) || a.why || (r.decision_reason_type === 'classifier' ? refusal(r.decision_reason) : undefined); delete a.may }
       return on.ask(m.request_id, r.tool_use_id, a)
     }
     if (m.type === 'control_request' && m.request?.subtype === 'hook_callback') {
@@ -110,9 +111,10 @@ export function runClaude({ bin, cwd, env, text, pics, heard = text, resume, per
         asks.set(m.request_id, { back: key }); return on.ask(m.request_id, i.tool_use_id, { ...toAsk({ tool_name: i.tool_name, input: t }, cwd), may: undefined, why: refusal(i.reason) })
       }
       const then = (no) => {
-        if (no) return reply('deny', no); if (!auto || plain) return reply()
-        if (yes.delete(key)) return reply('allow', '用户已允许'); if (no1.has(key)) return reply('deny', NO)
-        if (run && must(t.command)) return reply('ask', '用户要求每次都问'); if (run && i.tool_use_id && !justReads(t.command, cwd, cwd)) acts.set(i.tool_use_id, 1); reply()
+        const vets = auto && !plain; if (no) return reply('deny', no); if (!watch) return reply()
+        if (vets) { if (yes.delete(key)) return reply('allow', '用户已允许'); if (no1.has(key)) return reply('deny', NO) }
+        if (run ? justReads(t.command, cwd, cwd) : !GATED.test(i.tool_name)) return reply()
+        if (run ? must(t.command) : keyed({ files: f ? [f] : [] })) return reply('ask', '用户要求每次都问'); if (vets && run && i.tool_use_id) acts.set(i.tool_use_id, 1); reply()
       }
       if (!before || !GATED.test(i.tool_name)) return then()
       before({ kind: run ? 'run' : 'edit', files: run || !f ? [] : [resolve(cwd, f)], command: run ? t.command : undefined }, i.tool_use_id).then(then); return

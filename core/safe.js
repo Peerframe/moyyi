@@ -2,6 +2,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { keyed, ships } from './risk.js'
 
 /** 上一条命令成没成。只会是个数字，当成 0 */
 const CODE = /^\$(?:\?|\{PIPESTATUS\[\d\]\}|\{?pipestatus\[\d\]\}?)/
@@ -50,7 +51,7 @@ export function justReads(cmd, at, ws, home = join(homedir(), '.codex')) {
   })
 }
 
-// 同一类的命令，点过“这段对话里不再问”以后直接放行。只认下面这些开发时反复跑的；删除、上传、部署、联网、现写现跑的一概不认，每次都问
+// 同一类的命令，点过“这段对话里不再问”以后直接放行。只认下面这些开发时反复跑的；删除、上传、部署、联网、现写现跑、碰到密钥文件的一概不认，每次都问
 const TOOL = new Set('tsc vue-tsc svelte-check eslint prettier stylelint biome vitest jest mocha ava pytest mypy pyright ruff black flake8 mkdir touch'.split(' '))
 const NPX = new Set('tsc vue-tsc svelte-check eslint prettier stylelint biome vitest jest mocha ava playwright vite astro next'.split(' ')) // 没装的 npx 会现下现跑，所以只认这几个
 const SUB = { cargo: 'build test check clippy fmt run', go: 'build test vet fmt run', swift: 'build test run', dotnet: 'build test', deno: 'test check lint fmt', playwright: 'test', vite: 'build', astro: 'build check', next: 'build lint', git: 'add commit' }
@@ -70,7 +71,7 @@ function call(c, a, dir, ws) {
 }
 /** 这条命令里要点头的是哪几类，比如 ['npm run build', 'npm test']。有一段说不准，或者碰到工作区外面，就返回 undefined，每次都问 */
 export function kin(cmd, at, ws) {
-  const list = lex(cmd), out = new Set(); if (!list?.length || !inside(at, ws)) return; let dir = at
+  const list = lex(cmd), out = new Set(); if (!list?.length || !inside(at, ws) || keyed({ command: cmd }) || ships(cmd).length) return; let dir = at
   for (let [c, ...a] of list) {
     for (;;) { if (c === 'timeout' && /^\d+[smh]?$/.test(a[0])) a.shift(); else if (!/^(time|(CI|NODE_ENV|FORCE_COLOR|NO_COLOR)=[\w-]*)$/.test(c)) break; c = a.shift() ?? '' }
     if (a.some((x) => /:\/\/|(^|=)(npm|jsr|data|file):/.test(x))) return
