@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { linkOf } from '../core/link.js'
+import { guess, linkOf } from '../core/link.js'
 import { cx, it } from './kit.js'
 
 const CMD = `node ${resolve('test/mcp.mjs')}`
@@ -13,6 +13,13 @@ test.describe('连接器', { concurrency: 4 }, () => {
   test('名称和地址', () => {
     for (const x of [{ n: '-s', url: 'https://a.com' }, { n: 'a b', url: 'https://a.com' }, { n: 'moyyi', url: 'https://a.com' }, { n: 'a', url: 'http://a.com' }, { n: 'a', url: 'https://u:p@a.com' }, { n: 'a', url: 'file:///x' }, { n: 'a', cmd: 'a | b' }, { n: 'a', cmd: 'KEY=1 a' }, { n: 'a', cmd: '$(x)' }, { n: 'a', cmd: '' }]) assert.ok(linkOf(x).bad, JSON.stringify(x))
     assert.deepEqual(linkOf({ n: 'a', cmd: 'npx -y "b c"' }), { to: { cmd: ['npx', '-y', 'b c'] } }); assert.deepEqual(linkOf({ n: 'a', url: 'http://localhost:3/mcp' }), { to: { url: 'http://localhost:3/mcp' } })
+  })
+  test('只给一行，名称自己取：网址看域名，命令看程序名；重名的加上编号', () => {
+    for (const [x, n, k] of [['https://api.githubcopilot.com/mcp/', 'githubcopilot', 'url'], ['https://mcp.notion.com/mcp', 'notion', 'url'], ['npx -y @modelcontextprotocol/server-filesystem /tmp/x', 'filesystem', 'cmd'], ['postgres-mcp --port 1', 'postgres', 'cmd']]) { const g = guess(x, []); assert.deepEqual([g.n, !!g[k]], [n, true], x); assert.equal(linkOf(g).bad, undefined, x) }
+    const a = guess('https://mcp.notion.com/mcp', []).n; assert.notEqual(guess('https://mcp.notion.com/mcp', [a]).n, a)
+  })
+  it('从一行添加：同一个不能加两次', async ({ app }) => {
+    await step(app, { do: 'look' }); const r = await step(app, { do: 'add', x: CMD, to: ['claude'] }); assert.equal(r.bad, undefined); assert.equal(r.l.length, 1); assert.match((await step(app, { do: 'add', x: CMD, to: ['claude'] })).bad, /已经添加过/)
   })
   it('加一次两家都有；关掉、打开、移除都写回去', async ({ app, root }) => {
     const toml = () => readFileSync(join(root, 'codex/config.toml'), 'utf8'), json = () => JSON.parse(readFileSync(join(root, 'cfg/.claude.json'), 'utf8')).mcpServers ?? {}

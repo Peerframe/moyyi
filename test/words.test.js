@@ -41,8 +41,8 @@ test('换语言马上生效；中文时原样，人写的话不动', () => {
 })
 /** 后台送到界面的每一类话，抽着看能不能认出来 */
 test('后台送来的话都有英文', () => {
-  const src = readdirSync(join(R, 'core')).filter((f) => ['app.js', 'claude.js', 'codex.js', 'harness.js', 'link.js', 'tree.js', 'back.js', 'risk.js', 'memory.js', 'past.js', 'skills.js'].includes(f)).map((f) => readFileSync(join(R, 'core', f), 'utf8')).join('\n'), keys = new Set([...Object.keys(SAID), ...Object.keys(EN)]), lost = []
-  for (const m of src.matchAll(/(?:\bx: |\bmore: |\btip\(|\bcut: |\bring\([\w]+, |\bbad: |\bt: |\bno: |\bask: |\bwhy: )(?:'([^']*)'|`([^`]*)`)/g)) { const k = (m[1] ?? m[2]).replaceAll('\\n', '\n').replace(/\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, '{}'); if (ZH.test(k) && !keys.has(k) && C1(k)) lost.push(k) }
+  const src = readdirSync(join(R, 'core')).filter((f) => ['app.js', 'claude.js', 'codex.js', 'harness.js', 'link.js', 'tree.js', 'back.js', 'risk.js', 'memory.js', 'past.js', 'skills.js', 'service.js', 'kit.js'].includes(f)).map((f) => readFileSync(join(R, 'core', f), 'utf8')).join('\n'), keys = new Set([...Object.keys(SAID), ...Object.keys(EN)]), lost = []
+  for (const m of src.matchAll(/(?:\bx: |\bmore: |\btip\(|\bcut: |\bring\([\w]+, |\bbad: |\bt: |\bno: |\bask: |\bwhy: |\b(?:bad|no)\('\w*', (?:has \? )?|\['(?:url|key|)', |\bno: [^\n]{0,90}?\[')(?:'([^']*)'|`([^`]*)`)/g)) { const k = (m[1] ?? m[2]).replaceAll('\\n', '\n').replace(/\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, '{}'); if (ZH.test(k) && !keys.has(k) && C1(k)) lost.push(k) }
   // 这几句要看填进去的是什么，下面分开看；“问”是写给 Agent 的
   assert.deepEqual(lost.filter((k) => !['问', '另一个对话正在此文件夹中运行，停止后才能{}', '{}：{} {}'].includes(k)), [])
   for (const k of ['另一个对话正在此文件夹中运行，停止后才能撤销', '另一个对话正在此文件夹中运行，停止后才能恢复', '另一个对话正在此文件夹中运行，停止后才能合并', '部分改动未恢复：a b.txt 之后又有改动', '未能恢复：a.txt 没有备份', '未能撤销：没有可撤销的改动', '未能撤销：a.txt 无法写入', '未能压缩：没有可压缩的内容', 'SKILL.md 开头缺少名称和说明', 'SKILL.md 缺少说明（description）', 'SKILL.md 缺少名称（name）']) assert.ok(!C1(k), k)

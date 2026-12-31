@@ -30,22 +30,28 @@ function toFile(name, a, cwd) {
   return { p: near(a.path, cwd), ...(name === 'create' && { made: 1 }), add: h.filter((l) => l[0] === '+').length, del: h.filter((l) => l[0] === '-').length, h: h.length > 600 ? [...h.slice(0, 600), ['@', `其余 ${h.length - 600} 行未显示`]] : h }
 }
 
-export function harnessError(m, max) {
-  const x = { setup: '尚未设置模型', auth: '的密钥无效', balance: '的账户余额不足', busy: '的模型服务繁忙' }[m.code]
+/** n 是对着你说的名字：用的是哪个服务就说哪个。bad 是在设置里要标出来的 */
+export function harnessError(m, max, n = 'Harness') {
+  const x = { setup: '尚未设置模型', auth: '的密钥无效', balance: '的账户余额不足', busy: '的模型服务繁忙' }[m.code], bad = { auth: 'key', balance: 'pay', network: 'net' }[m.code]
+  if (m.code === 'network') return { kind: 'other', x: `无法连接 ${n}`, more: '请检查网络后重试。', bad }
+  if (m.code === 'model') return { kind: 'other', x: `${n} 没有提供这个模型`, more: '请在输入框的菜单中选择其他模型。' }
+  if (m.code === 'context') return { kind: 'other', x: '对话超出了这个模型的上下文上限', more: '请压缩后重试，或选择上限更高的模型。' }
+  if (m.code === 'nothing') return { kind: 'other', x: '没有可压缩的内容' }
   if (m.code === 'lost') return { kind: 'lost', x: '找不到之前的对话' }
   if (m.code === 'unsettled') return { kind: 'other', x: '上一次操作的结果尚未核实', more: '写入已暂停。请先在仅可查看模式下核对文件和进程。' }
-  if (m.code === 'limit' && m.detail === 'model_output_tokens') return { kind: 'other', x: 'Harness 已达到输出长度上限' }
-  if (m.code === 'limit' && m.detail === 'time') return { kind: 'other', x: 'Harness 运行超时' }
-  if (m.code === 'limit' && m.detail && m.detail !== 'model_requests') return { kind: 'other', x: 'Harness 已达到运行限制', more: m.detail }
-  if (m.code === 'limit') return { kind: 'other', x: `Harness 已达到本轮上限（${max} 次请求）`, more: '发送消息即可继续，会产生新的费用。' }
-  return { kind: 'other', x: `Harness ${x ?? '未能完成'}`, more: m.code === 'setup' ? '请按 moyyi-harness 的说明设置模型和密钥。' : x ? undefined : m.detail && cap(m.detail, 1200) }
+  if (m.code === 'limit' && m.detail === 'model_output_tokens') return { kind: 'other', x: `${n} 已达到输出长度上限` }
+  if (m.code === 'limit' && m.detail === 'time') return { kind: 'other', x: `${n} 运行超时` }
+  if (m.code === 'limit' && m.detail && m.detail !== 'model_requests') return { kind: 'other', x: `${n} 已达到运行限制`, more: m.detail }
+  if (m.code === 'limit') return { kind: 'other', x: `${n} 已达到本轮上限（${max} 次请求）`, more: '发送消息即可继续，会产生新的费用。' }
+  return { kind: 'other', x: `${n} ${x ?? '未能完成'}`, ...(bad && { bad }), more: m.code === 'setup' ? '请按 moyyi-harness 的说明设置模型和密钥。' : x ? undefined : m.detail && cap(m.detail, 1200) }
 }
 
 /**
  * 让 Moyyi 自己的内核干一轮活。用法和 runClaude 一样，里面走的是 moyyi-harness serve：一行一条 JSON 来回说。
- * 它按量计费，一轮最多请求几次写在它自己的设置里。每次改文件、跑命令都会先问这里：该放行的替你放行，别的问你。
+ * 它按量计费，limit 是一轮最多请求几次。service 取回你在设置里加的服务，连同密钥只交给这一轮；没给就用它自己设置文件里的。pack 是只压缩，不说话。
+ * 每次改文件、跑命令都会先问这里：该放行的替你放行，别的问你。
  */
-export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready, before, desk, memo = '', remaining }, on) {
+export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready, before, desk, memo = '', remaining, limit, service, name, pack }, on) {
   const p = spawn(bin, ['serve'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
   let err = '', error, over = false, stopped = false, sent = false, said = 0, n = 0, max = 0, closed = false, confirmed = false; const timers = [], pending = []; const ids = new Map(), calls = new Map(), asks = new Set()
   const post = (o) => { if (!over) p.stdin.write(JSON.stringify(o) + '\n') }, kill = (sig) => { try { process.kill(-p.pid, sig) } catch {} }
@@ -89,10 +95,12 @@ export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready
       case 'ask': asked(m); break
       case 'unask': if (asks.delete(m.id)) on.unask(m.id); break
       case 'dispatch': on.dispatched?.(m.requests); break
+      case 'context': on.ctx?.({ n: m.tokens, max: m.limit, at: m.compactAt ?? undefined }); break
+      case 'compacted': on.pack?.({ a: m.before, b: m.after }); break
       case 'usage': on.used?.(m.requests, max, m); break
       case 'done': // 刚好做完时又补了话，它会另起一轮，等下一个 done
         if (m.outcome === 'completed' && m.heard < said && !stopped) break
-        confirmed = true; error = m.outcome === 'failed' ? harnessError(m, max) : undefined; end()
+        confirmed = true; error = m.outcome === 'failed' ? harnessError(m, max, name) : undefined; end()
     }
   }
   lines(p.stdout, got); p.stderr.on('data', (d) => { err = (err + d).slice(-2000) }); p.stdin.on('error', () => {})
@@ -104,7 +112,9 @@ export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready
     if (!clean && !error) error = { kind: 'other', x: 'Harness 未能完成', more: err || `程序意外退出（${code}）` }
     on.end(stopped && clean ? undefined : error, clean)
   })
-  Promise.resolve(ready).then(() => { if (over || stopped) return; sent = true; post({ type: 'start', workspace: cwd, permission: perm, remaining, text: blind(text, pics), note: NOTE + memo, ...(resume && { resume }), ...(desk && { tools: NC(desk) }) }); for (const m of pending.splice(0)) post(m) })
+  Promise.all([service?.(), ready]).then(([sv]) => {
+    if (over || stopped) return; sent = true; post({ type: 'start', workspace: cwd, permission: perm, remaining, limit, service: sv, text: pack ? '' : blind(text, pics), note: NOTE + memo, ...(resume && { resume }), ...(pack && { compact: true }), ...(desk && { tools: NC(desk) }) }); for (const m of pending.splice(0)) post(m)
+  }, (e) => { if (over || stopped) return; error = { kind: 'other', x: e.message }; end(); kill('SIGTERM') })
 
   const api = {
     get declined() { return declined },
@@ -120,5 +130,5 @@ export function runHarness({ bin, cwd, env, text, pics = [], resume, perm, ready
 export async function lookHarness(bin, env) {
   if (!bin) return { found: false }
   const [v, a] = await Promise.all([ask(bin, ['--version'], env), ask(bin, ['status'], env)]); let s = {}; try { s = JSON.parse(a) } catch {}
-  return { found: true, version: version(v), login: s.ready === true, how: 'paid', model: s.model, max: s.requests, sharedBudget: s.sharedBudget === true, why: s.reason }
+  return { found: true, version: version(v), login: s.ready === true, how: 'paid', model: s.model, max: s.requests, sharedBudget: s.sharedBudget === true, proto: Number.isInteger(s.protocol) ? s.protocol : 1, why: s.reason }
 }

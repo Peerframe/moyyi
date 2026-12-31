@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { copyable, LINK, linkOf, plain, shown } from './link.js'
+import { copyable, guess, LINK, linkOf, plain, shown } from './link.js'
 import { execFile } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import { allowance, fitHandoff, inputBytes } from './allowance.js'
 import { harnessError } from './harness.js'
+import { Services } from './service.js'
 import { AG, FREE } from './agents.js'
 import { desk } from './desk.js'
 import { Memory } from './memory.js'
@@ -15,6 +16,7 @@ import { inside } from './safe.js'
 import { chosen, hand, HELD, NAME, NO, PLUG, relay, skipped, TREE } from './say.js'
 import { verifiedEdit } from './proof.js'
 import { SKILL, skills } from './skills.js'
+import { memory } from './vault.js'
 import { Snap } from './snap.js'
 import { change } from './back.js'
 import { Space } from './space.js'
@@ -53,6 +55,7 @@ export const title = (text) => {
 const dir = (p) => { try { return statSync(p).isDirectory() } catch { return false } }, PERM = ['view', 'work', 'auto', 'free']
 /** 设置里能选的。别的一概不收 */
 const SET = { perm: PERM, to: FREE, paid: ['off', 'on'], look: ['auto', 'dark', 'light'], lang: ['auto', 'zh', 'en'], size: ['s', 'm', 'l'], send: ['enter', 'cmd'], limit: ['ask', 'swap', 'later'] }, TELL = { need: true, bad: true, plug: true, sound: false, dock: true }
+const MOSTS = [5, 10, 20, 50, 100] // 按量计费的，一轮最多请求几次
 const V = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const PIC = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }, TYPE = Object.fromEntries(Object.entries(PIC).map(([t, e]) => [e, t]))
 
@@ -70,11 +73,11 @@ const count = (f) => f.gone ? `${f.p}，删了` : [f.p, f.add && `加 ${f.add} �
 
 /** 全部状态都在这里。界面只管显示和传话，关掉重开都不影响。 */
 export class App {
-  constructor({ store, emit: out, bins, env, plugs, keep, lang = 'zh', trees = join(store.dir, 'trees') }) {
+  constructor({ store, emit: out, bins, env, plugs, keep, kit, vault = memory(), lang = 'zh', trees = join(store.dir, 'trees') }) {
     // 通知由系统显示，不经过界面，在这里就换成英文
     const emit = (m) => { if (m.e === 'tip' || m.e === 'call') { speak(this.lang()); m = { ...m, t: C(m.t), x: C(m.x) } } out(m) }; this.sys = lang
-    Object.assign(this, { store, emit, bins, env, plugs, keep, since: new Map(), agents: {}, out: {}, left: {}, runs: new Map(), snaps: new Map(), dirty: new Map(), acts: new Map(), packs: new Map(), n: 0, trees: new Trees(trees, env) })
-    store.told = (why) => emit({ e: 'disk', why }); this.space = new Space(store, emit); this.memory = new Memory(store)
+    Object.assign(this, { store, emit, bins, env, plugs, keep, kit, since: new Map(), agents: {}, out: {}, left: {}, runs: new Map(), snaps: new Map(), dirty: new Map(), acts: new Map(), packs: new Map(), n: 0, trees: new Trees(trees, env) })
+    store.told = (why) => emit({ e: 'disk', why }); this.space = new Space(store, emit); this.memory = new Memory(store); this.svcs = new Services(this, vault)
     this.set = { ws: [], perm: 'work', to: 'claude', look: 'auto', size: 'm', send: 'enter', limit: 'ask', lang: 'auto', paid: 'off', ...store.read('settings.json', {}) }; this.set.tell = { ...TELL, ...this.set.tell }
     // 以前只有 Claude Code 能选模型
     this.set.mod ??= this.set.model ? { claude: { m: this.set.model } } : {}; delete this.set.model; this.mods = store.read('models.json', {})
@@ -116,14 +119,18 @@ export class App {
     const c = m.id && this.chats.get(m.id)
     switch (m.c) {
       case 'hello': this.all(); return this.look()
-      case 'look': { const was = `${this.lost}`; if (`${this.miss()}` !== was) this.emit({ e: 'miss', list: this.lost }) } return m.back && FREE.every((a) => !this.agents[a]?.found || this.agents[a].login) ? this.fresh() : this.look()
+      case 'look': { const was = `${this.lost}`; if (`${this.miss()}` !== was) this.emit({ e: 'miss', list: this.lost }) 
+        // 切回来时：登录过的不用再查，没装的只看一眼是不是装好了
+        if (!m.back || !FREE.every((a) => !this.agents[a]?.found || this.agents[a].login)) return this.look(); const no = FREE.filter((a) => !this.bins[a]), got = no.length && await this.keep?.seek?.(no); return got && Object.values(got).some(Boolean) ? this.look() : this.fresh() }
       case 'open': if (c?.tree?.pr && Date.now() - (c.tree.pr.at ?? 0) > 2e4) this.peer(c); return c && this.whole(c)
       case 'send': return this.send(m)
       case 'again': return c && this.again(c)
       case 'swap': return c && this.swap(c)
       case 'later': return c && this.later(c, !!m.on)
       case 'perm': if (c && !this.runs.has(c.id) && PERM.includes(m.perm)) { c.perm = m.perm; this.store.later(c); this.list(c) } return
-      case 'mod': return AG[m.a]?.models && this.pickMod(c, m)
+      case 'mod': return AG[m.a] && this.pickMod(c, m)
+      case 'svc': return this.svcs.do(m)
+      case 'kit': return m.do === 'drop' ? this.kitDrop() : this.kitGet()
       case 'wire': return this.link(m)
       case 'mods': return AG[m.a]?.models && this.models(m.a)
       case 'pack': return c && AG[m.a] && this.pack(c, m.a, !!m.stop)
@@ -152,6 +159,7 @@ export class App {
       case 'plug': return this.plugs && this.plug(m)
       case 'page': return this.plugs && this.page(m)
       case 'set': for (const k of Object.keys(SET)) if (typeof m[k] === 'string' && SET[k].includes(m[k])) this.set[k] = m[k]
+        if (MOSTS.includes(m.most)) this.set.most = m.most
         for (const k of Object.keys(TELL)) if (typeof m.tell?.[k] === 'boolean') this.set.tell = { ...this.set.tell, [k]: m.tell[k] }
         for (const a of FREE) if (Array.isArray(m.show?.[a])) this.set.show = { ...this.set.show, [a]: m.show[a].filter((x) => typeof x === 'string' && x.length <= 80).slice(0, 99) }
         this.keepSet(); return this.all()
@@ -169,7 +177,23 @@ export class App {
   }
   /** 修改前的副本全清掉。正在做的那几段不动 */
   clear() { for (const c of this.chats.values()) if (c.back?.length && !this.runs.has(c.id)) { delete c.back; this.store.back.remove(c.id); this.store.now(c); this.list(c) } }
-  async look() { await (this.looking = Promise.all(Object.entries(AG).map(async ([a, g]) => { this.agents[a] = await g.look(this.bins[a], this.env); this.seen() }))); this.fresh() }
+  async look() {
+    await (this.looking = (async () => {
+      const no = FREE.filter((a) => !this.bins[a]); if (no.length && this.keep?.seek) Object.assign(this.bins, await this.keep.seek(no)); if (this.kit) this.bins.harness = await this.kit.pick()
+      await Promise.all(Object.entries(AG).map(async ([a, g]) => { this.agents[a] = await g.look(this.bins[a], this.env); this.seen() }))
+    })()); this.fresh()
+  }
+  /** 下载 Harness，按量计费的模型由它运行。没做成返回 { at, x }，同时告诉界面 */
+  async kitGet() {
+    const say = (o) => this.emit({ e: 'kit', do: 'get', ...o }), no = (at, x) => { say({ bad: x }); return { at, x } }; say({ busy: 1 })
+    try { if (!this.kit) throw Object.assign(new Error('暂时没有可以下载的 Harness，请稍后再试。'), { at: 'get' }); await this.kit.get() } catch (e) { return no(e.at ?? 'get', e.at ? e.message : why(e)) }
+    this.bins.harness = await this.kit.pick(); this.agents.harness = await AG.harness.look(this.bins.harness, this.env); this.seen(); if (!this.svcs.able) return no('get', '下载的 Harness 无法运行，请重新下载。'); say({})
+  }
+  /** 卸载自己下载的那一份。电脑上别处装的不动 */
+  async kitDrop() {
+    if (!this.kit) return; if ([...this.runs.values()].some((r) => AG[r.a].paid)) return this.emit({ e: 'kit', do: 'drop', bad: '有对话正在使用 Harness，停止后才能卸载。' })
+    this.kit.drop(); this.bins.harness = await this.kit.pick(); this.agents.harness = await AG.harness.look(this.bins.harness, this.env); this.seen(); this.emit({ e: 'kit', do: 'drop' })
+  }
   /** 隔一阵看一次有没有新版；插件变了也要重新试 */
   fresh() { if (!this.keep || this.off || (Date.now() - (this.peeked ?? 0) < 6e5 && this.mark === this.plugs.stamp())) return; this.peeked = Date.now(); this.mark = this.plugs.stamp(); return this.keep.check() }
   /** 找对话。每个词都要出现过，标题里就有的排前面；x 是正文里提到的那一处 */
@@ -183,7 +207,7 @@ export class App {
     this.emit({ e: 'found', q, list: hit.sort((a, b) => (b.top ?? 0) - (a.top ?? 0)).slice(0, 40) })
   }
   /** 各家现在怎么样，加上额度用完到什么时候、上次看到还剩多少 */
-  crew() { return Object.fromEntries(Object.entries(this.agents).map(([a, g]) => [a, { ...g, mods: this.mods[a]?.l, out: this.out[a], left: this.left[a], ...this.keep?.view(a) }])) }
+  crew() { return Object.fromEntries(Object.entries(this.agents).map(([a, g]) => [a, { ...g, mods: this.mods[a]?.l, out: this.out[a], left: this.left[a], ...(AG[a].paid && this.kit?.mine(this.bins[a]) && { mine: true }), ...this.keep?.view(a) }])) }
   seen() { this.emit({ e: 'agents', agents: this.crew() }) }
   /** 这段对话里用哪个模型、几档强度。新版里没有了的就用默认的 */
   mod(c, a) {
@@ -191,9 +215,10 @@ export class App {
     return { m: gone ? '' : m, e: !e || gone || (x && !x.e.includes(e)) ? '' : e }
   }
   /** 换模型或强度。在对话里换只管这段，在新对话页换就是以后默认的 */
-  pickMod(c, { a, m, e }) {
-    if (c && this.runs.has(c.id)) return; const at = c ? c.mod ??= structuredClone(this.set.mod) : this.set.mod, o = { ...at[a] }, w = (x) => typeof x === 'string' && /^[\w.:[\]/-]{0,80}$/.test(x)
-    if (w(m)) o.m = m; if (w(e)) o.e = e; at[a] = o; if (c) { this.store.later(c); this.list(c) } else { this.keepSet(); this.all() }
+  pickMod(c, { a, m, e, s }) {
+    if (c && this.runs.has(c.id)) return; if (AG[a].paid && s !== '' && !this.svcs.get(s)?.l.some((x) => x.v === m)) return
+    const at = c ? c.mod ??= structuredClone(this.set.mod) : this.set.mod, o = { ...at[a] }, w = (x) => typeof x === 'string' && /^[\w.:[\]/-]{0,80}$/.test(x)
+    if (AG[a].paid) Object.assign(o, { s, m: s ? m : '' }); else { if (w(m)) o.m = m; if (w(e)) o.e = e } at[a] = o; if (c) { this.store.later(c); this.list(c) } else { this.keepSet(); this.all() }
   }
   /** 没选的那一项，默认是什么 */
   fall(a, m) { const l = this.mods[a]?.l, x = l?.find((y) => y.def); return { m: x?.v, e: (l?.find((y) => y.v === m) ?? x)?.d } }
@@ -211,10 +236,10 @@ export class App {
     return { l: [...rows.values()].sort((a, b) => a.n.localeCompare(b.n)), lost: Object.keys(this.wires).filter((a) => !this.wires[a]) }
   }
   async link(m) {
-    if (m.do === 'look') return this.links(); const say = (bad) => this.emit({ e: 'link', do: m.do, n: m.n, bad }), at = (a) => this.wires?.[a]?.find((x) => x.n === m.n), go = (a, f, ...r) => LINK[a][f](this.bins[a], this.env, m.n, ...r)
+    if (m.do === 'look') return this.links(); if (m.do === 'add' && m.x !== undefined) m = { ...m, ...guess(m.x, Object.values(this.wires ?? {}).flatMap((l) => (l ?? []).map((y) => y.n))) }; const say = (bad) => this.emit({ e: 'link', do: m.do, n: m.n, bad }), at = (a) => this.wires?.[a]?.find((x) => x.n === m.n), go = (a, f, ...r) => LINK[a][f](this.bins[a], this.env, m.n, ...r)
     const mute = (on) => { const s = new Set(this.set.mute); if (on) s.delete(m.n); else s.add(m.n); this.set.mute = [...s]; this.keepSet() }, all = FREE.filter((a) => this.bins[a])
     if (m.do === 'add') {
-      const { to, bad } = linkOf(m), who = all.filter((a) => m.to?.includes(a)); if (bad) return say(bad); if (!who.length) return say('请选择至少一个 Agent'); if (all.some(at)) return say('已有同名的连接器')
+      const { to, bad } = linkOf(m), who = all.filter((a) => m.to?.includes(a)); if (bad) return say(bad); if (!who.length) return say('请选择至少一个 Agent'); if (all.some(at)) return say('已有同名的连接器'); if (m.x !== undefined && Object.values(this.wires ?? {}).some((l) => l?.some((y) => to.url ? y.to.url === to.url : y.to.cmd?.join(' ') === to.cmd.join(' ')))) return say('已经添加过这个连接器')
       for (const a of who) { const x = await go(a, 'add', to); if (x) { await this.links(); return say(`无法添加到 ${NAME[a]}：${x}`) } } mute(true); await this.links(); return say()
     }
     if (m.do === 'turn' && all.includes(m.a)) {
@@ -257,15 +282,16 @@ export class App {
   /** 现在就压缩。和说一句话一样要用会员额度，所以只在你点的时候做 */
   async pack(c, a, stop) {
     if (stop) return this.packs.get(c.id)?.stop(); const w = c.who[a], cwd = spot(c), z = c.items.findLast((x) => x.k === 'ag' && x.a === a)
-    if (this.busy(c) || !w?.sid || !w.ctx || !z || AG[a].paid || !this.bins[a] || this.agents[a]?.how === 'key' || !there(cwd)) return
+    const sv = AG[a].paid ? this.svcs.of(c) : undefined // 按量计费的，点一次就是同意花这一次的钱
+    if (this.busy(c) || !w?.sid || !w.ctx || !z || !this.bins[a] || this.agents[a]?.how === 'key' || !there(cwd) || (sv && (sv.no || !this.svcs.able))) return
     const perm = this.perm(c), mod = this.mod(c, a), own = this.own(c, perm), tools = own.length || this.plugs?.live('tools').length ? this.tools(c, perm, () => run, own) : undefined, none = () => {}, over = Promise.withResolvers(); let got, off = false
-    const run = AG[a].run({ bin: this.bins[a], cwd, env: this.env, text: '', pics: [], heard: c.items.findLast((x) => x.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(a, mod.m), light: this.light(a, mod.m), mute: a === 'claude' ? this.set.mute : undefined, desk: tools?.at, memo: c.plug ? '' : this.memory.note(c.ws), pack: true, used: w.ctx.n }, {
+    const run = AG[a].run({ bin: this.bins[a], cwd, env: this.env, text: '', pics: [], heard: c.items.findLast((x) => x.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(a, mod.m), light: this.light(a, mod.m), mute: a === 'claude' ? this.set.mute : undefined, desk: tools?.at, memo: c.plug ? '' : this.memory.note(c.ws), pack: true, used: w.ctx.n, ...(sv && { limit: this.set.most ?? 10, service: sv.take, name: sv.n }) }, {
       sid: (s) => { w.sid = s }, model: none, block: none, text: none, step: none, result: none, unask: none, ask: (id) => run.answer(id, false),
       quota: (l) => { this.left[a] = { at: Date.now(), l: l.map((x) => ({ ...x, p: Math.max(0, Math.round(x.p)) })) }; this.seen() },
       ctx: (x) => this.used(c, a, x), pack: (x) => { if (x) got = x }, end: over.resolve,
     }), t = setTimeout(() => run.stop(), 6e5).unref()
     this.packs.set(c.id, { stop: () => { off = true; run.stop() }, kill: () => run.kill() }); const done = over.promise.then((err) => {
-      clearTimeout(t); tools?.close(); this.packs.delete(c.id); this.acts.delete(c.id); if (this.off) return
+      clearTimeout(t); tools?.close(); if (sv?.s && err?.bad) this.svcs.mark(sv.s.id, err.bad); this.packs.delete(c.id); this.acts.delete(c.id); if (this.off) return
       if (got) this.packed(c, a, z, got, true); else if (!off) this.emit({ e: 'tip', t: c.t, x: err ? `未能压缩：${err.x}` : '未能压缩：没有可压缩的内容' })
       if (err?.kind === 'limit') { this.out[a] = err.at ?? Date.now() / 1000 + 3600; this.seen() } else if (err?.kind === 'login') this.look()
       this.store.now(c); this.list(c)
@@ -299,7 +325,7 @@ export class App {
     const P = this.plugs, p = P.get(m.p), c = p && this.chats.get(p.chat), z = c?.items.at(-1)
     if (m.do === 'make') {
       const t = String(m.t ?? '').replace(/\s+/g, ' ').trim().replace(/[。.]$/, '').slice(0, 400); if (!t) return
-      const n = P.make(short(t, 80)), k = this.talk(n); this.emit({ e: 'plug', p: n.id }); return this.send({ id: k.id, text: t, to: m.to })
+      const n = P.make(short(t, 80)), k = this.talk(n); if (t !== n.t) { n.ask = t; P.save(n) } this.emit({ e: 'plug', p: n.id }); return this.send({ id: k.id, text: t, to: m.to })
     }
     if (m.do === 'take') return P.take(String(m.k)).then((n) => n && this.emit({ e: 'plug', p: n.id }))
     if (!p) return
@@ -325,7 +351,7 @@ export class App {
     if (no) { z.err = { kind: 'other', x: '无法测试插件', more: no }; this.item(c, z) } // 不是插件的错，别让它改
     else if (p.st === 'ok') { c.tries = 0; if (!p.next.x) { p.next.x = short(main(z), 300); P.save(p) } this.add(c, { k: 'end', plug: P.code(p, 'live.mjs') === undefined ? 1 : 2 }) }
     else if ((c.tries = (c.tries ?? 0) + 1) <= 2) { this.add(c, { k: 'no', x: `测试未通过：${p.why}。正在继续修改。` }); return this.go(c, a, 'work', `Moyyi 试了一下这个插件，没有通过：${p.why}。照 说明.md 改好。`, false, a) }
-    else { c.tries = 0; z.err = { kind: 'plug', x: '插件多次修改后仍未通过测试', more: p.why }; this.item(c, z) }
+    else { c.tries = 0; p.gave = 1; P.save(p); z.err = { kind: 'plug', x: '插件多次修改后仍未通过测试', more: p.why }; this.item(c, z) }
     this.store.now(c); this.list(c); this.ring(c, z.err?.x ?? '插件已通过测试')
   }
   /** 动手前先过一遍插件。返回一句话就是不做这一步 */
@@ -377,7 +403,7 @@ export class App {
       await (pending.closing ?? pending.finished)
       if (this.off || pending.waiting && (pending.stopped || !this.runs.has(id))) return
     }
-    let c = this.chats.get(id); to = AG[to] ? to : c?.to ?? this.set.to; team = Array.isArray(team) ? [...new Set([to, ...team])].filter((a) => AG[a] && (!AG[a].paid || this.set.paid === 'on')) : []
+    let c = this.chats.get(id); to = AG[to] ? to : c?.to ?? this.set.to; team = Array.isArray(team) ? [...new Set([to, ...team])].filter((a) => AG[a] && (!AG[a].paid || this.svcs.any)) : []
     if (c?.plug) team = team.filter(a => !AG[a].paid)
     const made = !c; if (made) { if (id || !this.set.ws.includes(ws)) return; c = { id: randomUUID(), ws, t: title(text || att[0]?.n || skill || '图片'), at: Date.now(), items: [], who: {}, mod: structuredClone(this.set.mod), ...(typeof tree?.from === 'string' && tree.from && { tree: { from: tree.from } }) } }
     // 图片存不进去就到这里为止，别的都还没动
@@ -390,7 +416,7 @@ export class App {
       const nextTeam = team.length > 1 || to !== run.a ? [...new Set([...c.team ?? [], run.a, to, ...team])] : c.team
       const o = run.cur, asks = o.asks.map((a) => a.id), put = this.put(c, me)
       const extra = [put.text, nextTeam && relay(run.a, nextTeam)].filter(Boolean).join('\n\n')
-      if (AG[run.a].paid && inputBytes(extra) > (put.pics.length ? 65000 : 65536)) return this.emit({ e: 'tip', t: c.t, x: 'Harness 消息过长，请缩短后重发' })
+      if (AG[run.a].paid && inputBytes(extra) > (put.pics.length ? 65000 : 65536)) return this.emit({ e: 'tip', t: c.t, x: '消息过长，请缩短后重发' })
       if (nextTeam) c.team = nextTeam
       for (const a of asks) this.answer(c, a, false, put.text)
       if (!skill && ((asks.length && !put.pics.length && run.hears) || run.say(extra, put.pics))) { this.rest(o); if (o.parts.length) this.item(c, o); else this.drop(c, o); this.add(c, me); run.cur = this.turn(c, run.a); return this.list(c) }
@@ -514,7 +540,7 @@ export class App {
    * ask 是上一个 Agent 请它做的事，没有就是你直接跟它说。out 是额度用完、换下来的那个，half 是它做到一半的那一段。
    */
   go(c, who, perm, ask, lost, out, half) {
-    const k = this.carry(c, who, ask, lost, out, half); if (k.from && k.from !== who) this.add(c, { k: 'ho', a: k.from, b: who, x: k.x, l: k.l, ask, ...(out ? { out, half: half?.id } : {}) }); this.start(c, who, perm, k, lost)
+    const k = this.carry(c, who, ask, lost, out, half); if (k.from && k.from !== who) this.add(c, { k: 'ho', a: k.from, b: who, ...(AG[who].paid && this.svcs.of(c).s && { n: this.svcs.of(c).n }), x: k.x, l: k.l, ask, ...(out ? { out, half: half?.id } : {}) }); this.start(c, who, perm, k, lost)
   }
   carry(c, who, ask, lost, out, half) {
     const w = c.who[who], seen = w?.sid && !lost ? c.items.findIndex((z) => z.id === w.at) : -1, me = c.items.findLast((z) => z.k === 'me')
@@ -522,11 +548,11 @@ export class App {
     let room = DIFF, diff = false, pinned = -1; const kinds = new Set(), l = [], say = []
     for (const z of rows) {
       if (z.k === 'back') { const t = z.p.join('、'), x = z.left.map((f) => f.p).join('、'); kinds.add('已撤销的文件'); l.push(['已撤销', t]); say.push(`用户没有要${z.old ? `“${z.old}”那次的` : '刚才的'}改动，已经放回去了。这些文件现在是改之前的样子：${t}${x ? `\n这几个没有放回去，还是现在的样子：${x}` : ''}`); continue }
-      const n = z.a === who ? '你' : NAME[z.a]
+      const own = z.n ?? NAME[z.a], n = z.a === who ? '你' : own
       if (z.k === 'me') { if (z === me) pinned = say.length; const t = this.put(c, z).text, p = z.att?.filter((a) => a.f).length; kinds.add('你的原话'); l.push(['你的原话', t + (p ? `（附 ${p} 张图）` : '')]); say.push(`用户：${t}${p ? '（附了图片）' : ''}`); continue }
       if (z === half) { const t = [main(z), z.parts.filter((p) => p.kind).slice(-15).map((p) => `${did[p.kind]} ${short(p.x.split('\n')[0], 120)}${p.said === 2 ? '（用户没有同意）' : p.bad ? '（没成）' : ''}`).join('\n')].filter(Boolean).join('\n\n'); if (t) { kinds.add('当前进度'); l.push(['当前进度', t]); say.push(`${n} 做到这里停下了：${t}`) } }
       const qa = z.k === 'ag' ? z.parts.flatMap((p) => p.qa ?? []).filter(([, a]) => a).map(([q, a]) => `${q} ${a}`).join('\n') : ''; if (qa) { kinds.add('你的选择'); l.push(['你的选择', qa]); say.push(`${n} 问用户，用户的回答：\n${qa}`) }
-      const t = z !== half && main(z); if (t) { kinds.add(`${NAME[z.a]} 的回复`); l.push([`${NAME[z.a]} 说`, t]); say.push(`${n}：${t}`) }
+      const t = z !== half && main(z); if (t) { kinds.add(`${own} 的回复`); l.push([`${own} 说`, t]); say.push(`${n}：${t}`) }
       if (z.files.length) {
         const f = z.files.map((x) => { if (x.unverified) return `- ${x.p}（同期变化，归属未核实）`; const h = x.h.map(([m, t]) => m === '@' ? `@@ ${t}` : m + t).join('\n'); if (!h || h.length > room) return `- ${count(x)}`; room -= h.length; diff = true; return `- ${count(x)}\n\`\`\`diff\n${h}\n\`\`\`` })
         kinds.add('改动'); l.push(['改动', z.files.map(count).join('\n')]); say.push(`${n} ${z.files.some(x => x.unverified) ? '运行期间这些文件发生了变化' : '改了这些文件'}：\n${f.join('\n')}`)
@@ -545,7 +571,7 @@ export class App {
     return { from, x: [...kinds].join('、'), l: brief, pics, text, ...(ask === undefined && me?.skill && !AG[who].paid && { skill: me.skill }) }
   }
 
-  turn(c, a) { return this.add(c, { k: 'ag', a, job: c.job, parts: [], asks: [], files: [], live: true, ms: 0, since: Date.now() }) }
+  turn(c, a) { const s = AG[a].paid && this.svcs.of(c); return this.add(c, { k: 'ag', a, ...(s?.s && { n: s.n }), job: c.job, parts: [], asks: [], files: [], live: true, ms: 0, since: Date.now() }) }
   /** 停表：做完了，或者在等你点头 */
   rest(z, live = false) { if (z.since) z.ms += Date.now() - z.since; z.since = 0; z.live = live }
   fail(c, a, err) { const z = this.turn(c, a); this.rest(z); z.err = err; this.item(c, z); this.list(c); this.ring(c, err.x, 'bad') }
@@ -573,19 +599,19 @@ export class App {
     return [...this.runs.values()].some(r => r.cwd && r.perm !== 'view' && (!activeOnly || !r.waiting) && over(physical(r.cwd), p))
   }
   start(c, who, perm = this.perm(c), { text, pics, skill }, lost = false, admitted = false) {
-    const n = NAME[who]; if (perm === 'auto' && AG[who].paid) perm = 'work' // 按量计费的不拿钱去审查
+    const sv = AG[who].paid ? this.svcs.of(c) : undefined, n = sv?.n ?? NAME[who]; if (perm === 'auto' && sv) perm = 'work' // 按量计费的不拿钱去审查
     if (!dir(c.ws)) return this.fail(c, who, { kind: 'ws', x: '找不到工作区', more: `${c.ws}\n文件夹可能已移动或重命名。` })
-    if (AG[who].paid && c.plug) return this.fail(c, who, { kind: 'none', x: '编写插件不能使用 Harness' })
-    if (AG[who].paid && this.set.paid !== 'on') return this.fail(c, who, { kind: 'none', x: `${n} 未启用`, more: '它按量计费，可以在设置的 Agent 中启用。' })
-    if (!this.bins[who]) return this.fail(c, who, { kind: 'none', x: `未安装 ${n}`, more: '安装后请重新打开 Moyyi。' })
+    if (AG[who].paid && c.plug) return this.fail(c, who, { kind: 'none', x: '编写插件不能使用按量计费的模型' })
+    if (sv?.no) return this.fail(c, who, { kind: 'none', x: sv.no[0], more: sv.no[1] })
+    if (!this.bins[who]) return this.fail(c, who, sv ? { kind: 'none', x: '未安装 Harness', more: '可以在设置的“模型”中下载。' } : { kind: 'none', x: `未安装 ${n}`, more: '点击“安装”，在终端中完成后返回这里重试。', get: 1 })
     if (this.agents[who]?.how === 'key') return this.fail(c, who, { kind: 'login', x: `${n} 当前使用按量计费的密钥`, key: 1 })
     const cwd = spot(c); if (!there(cwd)) return this.grow(c, who, perm, { text, pics, skill }, lost)
     if (!admitted && perm !== 'view' && this.writing(cwd)) return this.waitForWrite(c, who, perm, { text, pics, skill }, lost, cwd)
-    if (AG[who].paid && inputBytes(text) > (pics?.length ? 65000 : 65536)) return this.fail(c, who, { kind: 'other', x: 'Harness 消息过长，请缩短后重发' })
-    if (AG[who].paid && c.grant?.used && !this.agents[who]?.sharedBudget) return this.fail(c, who, { kind: 'other', x: '请更新 Harness 后再继续接力' })
+    if (AG[who].paid && inputBytes(text) > (pics?.length ? 65000 : 65536)) return this.fail(c, who, { kind: 'other', x: '消息过长，请缩短后重发' })
+    if (AG[who].paid && c.grant?.used && !this.agents[who]?.sharedBudget && !this.svcs.able) return this.fail(c, who, { kind: 'other', x: '请更新 Harness 后再继续接力' })
     const paid = AG[who].paid && allowance(c)
     if (AG[who].paid) {
-      if (!paid) return this.fail(c, who, c.grant.pending ? { kind: 'other', x: '上次请求状态未知，自动重试已暂停' } : harnessError({ code: 'limit' }, c.grant.max))
+      if (!paid) return this.fail(c, who, c.grant.pending ? { kind: 'other', x: '上次请求状态未知，自动重试已暂停' } : harnessError({ code: 'limit' }, c.grant.max, n))
       this.store.now(c)
       if (this.store.bad.has(c.id)) { paid.settle(true); return this.fail(c, who, { kind: 'other', x: '无法保存请求额度' }) }
     }
@@ -597,7 +623,7 @@ export class App {
     const by = skill && this.skill(c, who, skill); let named = by?.n; const seen = () => { w.at = run.cur.id; if (mark) w.memo = mark; else delete w.memo; if (named) { run.cur.parts.push({ kind: 'skill', x: named }); named = undefined } }
     const before = perm !== 'view' && this.plugs?.live('before').length ? (s, tool) => this.gate(c, run, s, tool) : undefined, own = this.own(c, perm), tools = own.length || this.plugs?.live('tools').length ? this.tools(c, perm, () => run, own) : undefined
     const finished = Promise.withResolvers()
-    const run = AG[who].run({ bin: this.bins[who], cwd, remaining: paid?.remaining, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at, memo, skill: by, used: w.ctx?.n }, {
+    const run = AG[who].run({ bin: this.bins[who], cwd, remaining: paid?.remaining, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at, memo, skill: by, used: w.ctx?.n, ...(sv && { limit: this.svcs.able ? this.set.most ?? 10 : undefined, service: sv.take, name: sv.n }) }, {
       quota: (l) => { this.left[who] = { at: Date.now(), l: l.map((x) => ({ ...x, p: Math.max(0, Math.round(x.p)) })) }; this.seen() },
       sid: (s) => { w.sid = s }, model: (m) => { w.model = m; this.emit({ e: 'model', id: c.id, a: who, model: m }) },
       ctx: (x) => this.used(c, who, x), pack: (x) => { const z = run.cur; if (x === undefined) z.tight = 1; else delete z.tight; if (x) this.packed(c, who, z, x); else this.item(c, z) },
@@ -626,6 +652,7 @@ export class App {
       unask: (id) => { run.cur.asks = run.cur.asks.filter((a) => a.id !== id); if (!run.cur.asks.length) run.cur.since ||= Date.now(); this.item(c, run.cur); this.list(c) },
       end: (err, clean) => {
         if (paid) { paid.settle(clean); this.store.now(c) }
+        if (sv?.s) { if (err?.bad) { err.svc = sv.s.id; this.svcs.mark(sv.s.id, err.bad) } else if (!err && !run.stopped) this.svcs.mark(sv.s.id) }
         const z = run.cur; tools?.close(); delete z.tight; segs.add(z); for (const { p } of steps.values()) { delete p.on; delete p.at; delete p.eye }
         this.rest(z); z.asks = []; this.item(c, z); run.closing = this.changed(c, [...segs], snap, ready, steps, run.began).then(() => this.finish(c, run, z, perm, lost, err)).finally(() => { finished.resolve(); if (!this.off) this.wake() })
       },
@@ -744,7 +771,7 @@ export class App {
     if (p?.st === 'bad' && c.tries && !z.err && !run.stopped) { c.tries = 0; z.err = { kind: 'plug', x: '插件仍未通过测试', more: p.why }; this.item(c, z) }
     if (p?.st === 'make') { p.st = 'cut'; this.plugs.save(p) }
     if (!p && !z.err && !run.stopped && this.job(c).some((x) => x.files?.length)) this.add(c, { k: 'end' })
-    this.store.now(c); this.weigh(c); if (z.err?.kind === 'limit' && !run.stopped && this.limited(c, z, perm)) return; this.list(c); if (!run.stopped) this.ring(c, z.err?.x ?? (c.items.at(-1).k === 'end' ? '已完成，请确认改动' : `${NAME[run.a]} 已回复`), z.err ? 'bad' : 'need')
+    this.store.now(c); this.weigh(c); if (z.err?.kind === 'limit' && !run.stopped && this.limited(c, z, perm)) return; this.list(c); if (!run.stopped) this.ring(c, z.err?.x ?? (c.items.at(-1).k === 'end' ? '已完成，请确认改动' : `${z.n ?? NAME[run.a]} 已回复`), z.err ? 'bad' : 'need')
   }
   /** 这件事从你说的哪一句开始 */
   job(c) { const i = c.items.findIndex((x) => x.id === c.job); return c.items.slice(i < 0 ? Math.max(0, c.items.findLastIndex((x) => x.k === 'me')) : i) }

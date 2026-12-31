@@ -116,6 +116,7 @@ final class Shell: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
     case "paths": let from = m["from"] as? String; paths(from == "paste" ? Web.files(.general) : from == "pick" ? web.chosen : web.dropped, Set(m["names"] as? [String] ?? [])); web.dropped = []; web.chosen = []
     case "notif": notif(m["do"] as? String)
     case "login": if let l = m["l"] as? [[String]] { link(l) } else { login(m["a"] as? String == "codex" ? ("Codex", "codex login") : ("Claude Code", "claude auth login")) }
+    case "install": if let a = m["a"] as? String, let c = ["claude": "curl -fsSL https://claude.ai/install.sh | bash", "codex": "curl -fsSL https://chatgpt.com/codex/install.sh | sh"][a] { terminal("install", L("安装", "Install"), a == "codex" ? "Codex" : "Claude Code", "echo '\(c)'\necho\n\(c)", L("完成后回到 Moyyi，会自动检测。", "Come back to Moyyi when it finishes. It checks again on its own.")) }
     case "copy": if let x = m["x"] as? String { board.clearContents(); board.setString(x, forType: .string) }
     case "show": if let p = m["path"] as? String { show(p) }
     case "link": if let u = URL(string: m["url"] as? String ?? ""), ["http", "https"].contains(u.scheme) { NSWorkspace.shared.open(u) }
@@ -151,8 +152,12 @@ final class Shell: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
   }
   /// 打开终端跑官方的登录命令。账号和密码都在那边由你自己填，Moyyi 看不到。
   func login(_ who: (String, String), _ then: String = L("完成后回到 Moyyi，点击“重试”。", "Come back to Moyyi when you finish and click Retry.")) {
-    let f = FileManager.default.temporaryDirectory.appendingPathComponent("moyyi-login.command")
-    let s = "#!/bin/zsh -li\nclear\necho '\(L("登录", "Sign in to")) \(who.0)\(L("。", ". "))\(then)'\necho\n\(who.1)\n"
+    terminal("login", L("登录", "Sign in to"), who.0, who.1, then)
+  }
+  /// 写一个临时的命令文件交给“终端”打开。做什么、给谁做，先说一句；命令只有上面写明的那几条
+  func terminal(_ kind: String, _ verb: String, _ name: String, _ run: String, _ then: String) {
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("moyyi-\(kind).command")
+    let s = "#!/bin/zsh -li\nclear\necho '\(verb) \(name)\(L("。", ". "))\(then)'\necho\n\(run)\n"
     guard (try? s.write(to: f, atomically: true, encoding: .utf8)) != nil else { return }
     try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: f.path); NSWorkspace.shared.open(f)
   }

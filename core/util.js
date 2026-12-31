@@ -15,10 +15,11 @@ export function find(cmd, path) {
   for (const d of path.split(delimiter)) { const p = d && ok(join(d, cmd)); if (p) return p }
 }
 
+/** 常见的位置都补上。刚装好的程序，可能放在原来没有的文件夹里 */
+export const wider = (p) => [...new Set([...p.split(delimiter), ...EXTRA.filter((d) => existsSync(d))])].filter(Boolean).join(delimiter)
 /** 你平时在终端里用的 PATH，问一次登录 shell。问不到就用常见位置。 */
 export function shellPath() {
-  const join2 = (p) => [...new Set([...p.split(delimiter), ...EXTRA.filter((d) => existsSync(d))])].filter(Boolean).join(delimiter)
-  return new Promise((done) => execFile(process.env.SHELL || '/bin/zsh', ['-lic', 'printf "\\n@@%s@@" "$PATH"'], { timeout: 4000 }, (_e, out) => done(join2(/@@(.*)@@/.exec(out ?? '')?.[1] || process.env.PATH || ''))))
+  return new Promise((done) => execFile(process.env.SHELL || '/bin/zsh', ['-lic', 'printf "\\n@@%s@@" "$PATH"'], { timeout: 4000 }, (_e, out) => done(wider(/@@(.*)@@/.exec(out ?? '')?.[1] || process.env.PATH || ''))))
 }
 
 /**

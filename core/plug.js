@@ -58,7 +58,7 @@ export class Plugs {
   get(id) { return this.all.find((p) => p.id === id) }
   save(p) { const f = this.at(p, 'about.json'); this.sure('plug ' + p.id, () => { if (!this.all.includes(p)) return; writeFileSync(f + '.new', JSON.stringify(p), { mode: 0o600 }); renameSync(f + '.new', f) }); this.seen() }
   /** 给界面看的。还没打开过的，写的是试过的那一版；up 是改好了新的、还没换上 */
-  view() { return this.all.map((p) => { const { id, t, at, on, st, why, bad, chat } = p, { hooks, net, pg, x, ic } = p.hooks ? p : p.next ?? {}; return { id, t, at, on: !!on, st, why, bad, chat, hooks, net, pg, x, ic, side: on ? p.side : undefined, v: p.v, live: !!p.hooks, up: !!on && st === 'ok' && this.newer(p) } }) }
+  view() { return this.all.map((p) => { const { id, t, at, on, st, why, bad, chat, from, ask, gave } = p, { hooks, net, pg, x, ic } = p.hooks ? p : p.next ?? {}; return { id, t, at, on: !!on, st, why, bad, chat, from, ask, gave, hooks, net, pg, x, ic, side: on ? p.side : undefined, v: p.v, live: !!p.hooks, up: !!on && st === 'ok' && this.newer(p) } }) }
 
   /* 写 */
   make(t) {
@@ -87,14 +87,14 @@ export class Plugs {
       } finally { h.close() }
     } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }
   }
-  mark(p, { why, ...next }, code = '') { if (!this.all.includes(p)) return p; Object.assign(p, { st: why ? 'bad' : 'ok', why, tried: hash(code), next }); this.save(p); return p }
+  mark(p, { why, ...next }, code = '') { if (!this.all.includes(p)) return p; delete p.gave; Object.assign(p, { st: why ? 'bad' : 'ok', why, tried: hash(code), next }); this.save(p); return p }
 
   /* 现成的 */
   /** 跟着 Moyyi 一起来、还没装的 */
-  goods() { return [...this.stock].filter(([k]) => !this.all.some((p) => p.from === k)).map(([k, { t, x, ic }]) => ({ k, t, x, ic })) }
+  goods() { return [...this.stock].filter(([k]) => !this.all.some((p) => p.from === k)).map(([k, { t, x, ic, hooks }]) => ({ k, t, x, ic, hooks })) }
   lay(p, a, b) { for (const [f, x] of [['draft/index.mjs', a], ['draft/page.html', b]]) if (x === undefined) rmSync(this.at(p, f), { force: true }); else writeFileSync(this.at(p, f), x, { mode: 0o600 }) }
   /** 装上一个现成的。跟自己写的一样，先试过才打开，以后也能改 */
-  async take(k) { const s = this.stock.get(k); if (!s || this.all.some((p) => p.from === k)) return; const p = this.make(s.t); p.from = k; this.lay(p, s.a, s.b); await this.try(p); if (p.st === 'ok') { p.sum = s.sum; this.use(p) } return p }
+  async take(k) { const s = this.stock.get(k), old = this.all.find((p) => p.from === k); if (!s || (old && (old.st !== 'bad' || old.on || old.hooks))) return; const p = old ?? this.make(s.t); p.from = k; this.lay(p, s.a, s.b); await this.try(p); if (p.st === 'ok') { p.sum = s.sum; this.use(p) } return p }
   /** Moyyi 带来了新的一版：你没改过的跟着换，改过的不动。新的试不过，就还用原来的 */
   async renew() {
     for (const p of [...this.all]) {
@@ -156,6 +156,6 @@ export class Plugs {
 /** 看看带来了哪些。名字、说明、图标都从它自己的文件里读，不另外写一份 */
 function stock(dir) {
   const m = new Map(); if (!dir || !existsSync(dir)) return m
-  for (const k of readdirSync(dir).sort()) { const get = (f) => { try { return readFileSync(join(dir, k, f), 'utf8') } catch {} }, a = get('index.mjs'), b = get('page.html'), val = (n) => new RegExp(`^export const ${n} = '([^'\\n]*)'`, 'm').exec(a)?.[1]; if (a) m.set(k, { a, b, t: b && named(b) || val('name') || k, x: val('about'), ic: val('icon'), sum: hash(b === undefined ? a : a + '\0' + b) }) } return m
+  for (const k of readdirSync(dir).sort()) { const get = (f) => { try { return readFileSync(join(dir, k, f), 'utf8') } catch {} }, a = get('index.mjs'), b = get('page.html'), val = (n) => new RegExp(`^export const ${n} = '([^'\\n]*)'`, 'm').exec(a)?.[1]; if (a) m.set(k, { a, b, t: b && named(b) || val('name') || k, x: val('about'), ic: val('icon'), hooks: ['before', 'after', 'minute', 'page', 'tools'].filter((n) => new RegExp(`^export (async )?(function|const) ${n}\\b`, 'm').test(a)), sum: hash(b === undefined ? a : a + '\0' + b) }) } return m
 }
 const hash = (x) => createHash('sha1').update(x).digest('hex').slice(0, 12)

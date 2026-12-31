@@ -60,6 +60,14 @@ export function linkOf({ n, url, cmd }) {
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname))) return { bad: '请使用 https 网址' }
   return { to: { url: u.href } }
 }
+/** 只填了一个网址或一条命令：认出是哪一种，再从里面取个名字。重名的后面加数字 */
+export function guess(x, taken = []) {
+  x = String(x ?? '').trim(); const site = /^https?:\/\//i.test(x) ? x : /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(x) && !/\.(m?js|py|sh)$/.test(x) ? `https://${x}` : undefined; let n = ''
+  if (site) try { const l = new URL(site).hostname.split('.').filter((y) => !/^(www|mcp|api|\d+)$/.test(y)); n = l.length > 1 ? l.at(-2).length > 3 || l.length < 3 ? l.at(-2) : l.at(-3) : l[0] ?? '' } catch {}
+  else { const w = lex(x)?.[0] ?? x.split(/\s+/), run = /^(npx|bunx|uvx|pnpx|node|bun|deno|python3?|uv|docker)$/.test(basename(w[0] ?? '')), y = (run ? w.slice(1).find((z) => !z.startsWith('-') && !/^(run|exec|dlx|x)$/.test(z)) : w[0]) ?? w[0] ?? ''; n = basename(y.replace(/(.)@[\w.^~-]+$/, '$1')).replace(/\.\w+$/, '').replace(/^(mcp-server|server|mcp)-|-(mcp-server|server|mcp)$/g, '') }
+  n = n.replace(/[^\w-]+/g, '-').replace(/^[-_]+|-+$/g, '').slice(0, 40) || 'connector'; let at = n; for (let i = 2; taken.includes(at) || at === 'moyyi'; i++) at = `${n}-${i}`
+  return { n: at, ...(site ? { url: site } : { cmd: x }) }
+}
 /** 能不能照着加到另一个 Agent。网址里带参数的可能是密钥，不替你搬 */
 export const copyable = (x) => NAME.test(x?.n ?? '') && (x.to.url ? !new URL(x.to.url).search : x.to.cmd.length > 0)
 /** 送到界面上的样子，不带完整的地址和命令 */
