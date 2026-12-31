@@ -82,8 +82,9 @@ test.describe('跟 Claude Code 说话', { concurrency: 4 }, () => {
     await talk('还在吗', { id: c.id }); assert.equal(app.chats.size, 0)
   })
   it('还没送出去就停下，马上停', async ({ app, talk, done, last }) => { const c = await talk('慢慢来'); await app.do({ c: 'stop', id: c.id }); const t = Date.now(); await done(c); assert.ok(Date.now() - t < 1500); assert.match(last(c).cut, /已停止/) })
-  it('同一个文件夹同时做两件事，各记各的，最后不留临时文件', async ({ app, ws, talk, done, until, last }) => {
-    const [a, b] = [await talk('慢慢来', { perm: 'free' }), await talk('帮我修好')]; await done(b); assert.ok(last(b).files.some((f) => f.p === 'hero.css')); const other = app.runs.get(a.id).snap, mine = app.snaps.get(ws); assert.equal(other, mine); await app.do({ c: 'stop', id: a.id }); await done(a); const d = mine.dir; assert.ok(existsSync(d)); app.quit(); assert.ok(!existsSync(d))
+  it('同一个文件夹的写任务排队，共用快照，最后不留临时文件', async ({ app, ws, talk, done, until, last }) => {
+    const [a, b] = [await talk('慢慢来', { perm: 'free' }), await talk('帮我修好')]; const mine = app.snaps.get(ws); assert.equal(app.runs.get(a.id).snap, mine); assert.ok(app.runs.get(b.id).waiting)
+    await app.do({ c: 'stop', id: a.id }); await done(a); await done(b); assert.ok(last(b).files.some((f) => f.p === 'hero.css')); const d = mine.dir; assert.ok(existsSync(d)); app.quit(); assert.ok(!existsSync(d))
   })
   it('文件夹太大比不了，照实说', async ({ ws, talk, done, last }) => { mkdirSync(join(ws, 'm')); for (let i = 0; i < 8100; i++) writeFileSync(join(ws, 'm', '' + i), ''); const c = await done(await talk('跑：echo 新 > README.md')); assert.equal(last(c).part, 1); const d = await done(await talk('你好')); assert.equal(last(d).part, undefined) })
   it('上次崩掉留下的文件状态，启动时清掉', async ({ open, root }) => { mkdirSync(join(root, 'data/snaps/s-old/objects'), { recursive: true }); writeFileSync(join(root, 'data/snaps/s-old/x'), 'x'); open(); assert.ok(!existsSync(join(root, 'data/snaps/s-old'))); assert.ok(existsSync(join(root, 'data/snaps'))) })

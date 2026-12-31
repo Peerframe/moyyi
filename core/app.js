@@ -3,6 +3,8 @@ import { copyable, LINK, linkOf, plain, shown } from './link.js'
 import { execFile } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative } from 'node:path'
+import { allowance, fitHandoff, inputBytes } from './allowance.js'
+import { harnessError } from './harness.js'
 import { AG, FREE } from './agents.js'
 import { desk } from './desk.js'
 import { Memory } from './memory.js'
@@ -11,8 +13,10 @@ import { risk } from './risk.js'
 import { room, size } from './room.js'
 import { inside } from './safe.js'
 import { chosen, hand, HELD, NAME, NO, PLUG, relay, skipped, TREE } from './say.js'
+import { verifiedEdit } from './proof.js'
 import { SKILL, skills } from './skills.js'
 import { Snap } from './snap.js'
+import { change } from './back.js'
 import { Space } from './space.js'
 import { at as spot, see, there, Trees } from './tree.js'
 import { why } from './util.js'
@@ -56,7 +60,7 @@ const main = (z) => z.parts.filter((p) => !p.kind && p.x.trim()).at(-1)?.x.trim(
 const did = { draw: '画', run: '跑', read: '读', edit: '改', find: '找', web: '上网看', help: '派帮手', note: '记', app: '用插件', skill: '用技能', ask: '问', other: '用' }
 const cut1 = (x, n) => x.length > n ? x.slice(0, n).trimEnd() + '…' : x, short = (x, n) => x.length > n ? x.slice(0, n) + '…' : x
 const physical = p => { try { return realpathSync(p) } catch { return p } }
-const over = (a, b) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/') // 两个文件夹是同一个，或者一个套着另一个
+const over = (a, b) => a === '/' || b === '/' || a === b || a.startsWith(b + '/') || b.startsWith(a + '/') // 两个文件夹是同一个，或者一个套着另一个
 /** 对改动的意见：哪个文件，第几行或者页面上的哪一处，你说了什么 */
 const cut = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', noted = (l) => (Array.isArray(l) ? l : []).filter((n) => n && cut(n.p, 1) && cut(n.x, 9).trim()).slice(0, 40).map((n) => ({ p: cut(n.p, 400), ...(Number.isInteger(n.l) && { l: n.l }), ...(n.old && { old: 1 }), ...(n.q && { q: cut(n.q, 300) }), ...(n.e && { e: cut(n.e, 120) }), ...(n.s && { s: cut(n.s, 300) }), x: cut(n.x, 2000).trim() }))
 const notes = (l) => `对改动的意见，请逐条处理：\n${l.map((n, i) => `${i + 1}. ${n.p}${n.e ? ` 页面上的${n.e}${n.s ? `（选择器 ${n.s}）` : ''}` : n.l ? ` ${n.old ? '修改前的' : ''}第 ${n.l} 行` : ''}${n.q ? `，原文：${n.q}` : ''}\n   ${n.x}`).join('\n')}`
@@ -364,8 +368,17 @@ export class App {
   async send({ id, ws, text, perm, att, to, team, same, tree, skill, notes: said }) {
     text = String(text ?? '').trim(); att = (Array.isArray(att) ? att : []).filter((a) => a.path ? isAbsolute(a.path) && existsSync(a.path) : PIC[a.type] && /^[\w+/]+=*$/.test(a.data)).slice(0, 10); said = noted(said); skill = typeof skill === 'string' && SKILL.test(skill) ? skill : undefined; if (!text && !att.length && !said.length && !skill) return
     if (skill && !this.sk) await this.skills()
-    await this.runs.get(id)?.closing; await this.acts.get(id)?.done
+    await this.acts.get(id)?.done
+    // 排队时的补话等原任务被接纳。取消后不再重启，也不覆盖正在退出的进程。
+    for (;;) {
+      const pending = this.runs.get(id)
+      if (!pending?.closing && !(pending?.stopped && pending.finished)) break
+      if (!pending.stopped) same = true
+      await (pending.closing ?? pending.finished)
+      if (this.off || pending.waiting && (pending.stopped || !this.runs.has(id))) return
+    }
     let c = this.chats.get(id); to = AG[to] ? to : c?.to ?? this.set.to; team = Array.isArray(team) ? [...new Set([to, ...team])].filter((a) => AG[a] && (!AG[a].paid || this.set.paid === 'on')) : []
+    if (c?.plug) team = team.filter(a => !AG[a].paid)
     const made = !c; if (made) { if (id || !this.set.ws.includes(ws)) return; c = { id: randomUUID(), ws, t: title(text || att[0]?.n || skill || '图片'), at: Date.now(), items: [], who: {}, mod: structuredClone(this.set.mod), ...(typeof tree?.from === 'string' && tree.from && { tree: { from: tree.from } }) } }
     // 图片存不进去就到这里为止，别的都还没动
     const me = { k: 'me', x: text, ...(skill && { skill }), ...(said.length && { notes: said }) }; if (att.length) me.att = att.map((a, i) => { if (a.path) return { n: basename(a.path), path: a.path }; const f = `${Date.now().toString(36)}${this.n++}-${i}.${PIC[a.type]}`; this.store.pic(c.id, f, Buffer.from(a.data, 'base64')); return { n: String(a.n || '图片').slice(0, 80), f } })
@@ -374,12 +387,21 @@ export class App {
     if (PERM.includes(perm) && !this.runs.has(c.id)) c.perm = perm; const run = this.runs.get(c.id); if (c.tree) { delete c.tree.clash; delete c.tree.bad }
     if (run) {
       // 正在做的那个先听着；这时点了别人的名字，就是做完交给他
-      if (team.length > 1 || to !== run.a) c.team = [...new Set([...c.team ?? [], run.a, to, ...team])]
-      const o = run.cur, asks = o.asks.map((a) => a.id), put = this.put(c, me); for (const a of asks) this.answer(c, a, false, put.text)
-      if (!skill && ((asks.length && !put.pics.length && run.hears) || run.say([put.text, c.team && relay(run.a, c.team)].filter(Boolean).join('\n\n'), put.pics))) { this.rest(o); if (o.parts.length) this.item(c, o); else this.drop(c, o); this.add(c, me); run.cur = this.turn(c, run.a); return this.list(c) }
+      const nextTeam = team.length > 1 || to !== run.a ? [...new Set([...c.team ?? [], run.a, to, ...team])] : c.team
+      const o = run.cur, asks = o.asks.map((a) => a.id), put = this.put(c, me)
+      const extra = [put.text, nextTeam && relay(run.a, nextTeam)].filter(Boolean).join('\n\n')
+      if (AG[run.a].paid && inputBytes(extra) > (put.pics.length ? 65000 : 65536)) return this.emit({ e: 'tip', t: c.t, x: 'Harness 消息过长，请缩短后重发' })
+      if (nextTeam) c.team = nextTeam
+      for (const a of asks) this.answer(c, a, false, put.text)
+      if (!skill && ((asks.length && !put.pics.length && run.hears) || run.say(extra, put.pics))) { this.rest(o); if (o.parts.length) this.item(c, o); else this.drop(c, o); this.add(c, me); run.cur = this.turn(c, run.a); return this.list(c) }
+    }
+    if (run) {
+      await run.finished
+      if (!this.off) return this.send({ id, ws, text, perm, att, to, team, same: true, tree, skill, notes: said })
+      return
     }
     if (team.length > 1) c.team = team; else delete c.team
-    this.add(c, me); if (!same) { c.job = me.id; this.tidy(c) } Object.assign(c, { to, hops: 0 }); this.go(c, to)
+    this.add(c, me); if (!same) { delete c.grant; c.job = me.id; this.tidy(c) } Object.assign(c, { to, hops: 0 }); this.go(c, to)
   }
   /** 这段对话用什么权限：在它里面选过的，没选过就是新对话默认的。写插件固定只在它的文件夹里改 */
   perm(c) { return c.plug ? 'work' : c.perm ?? this.set.perm }
@@ -497,17 +519,17 @@ export class App {
   carry(c, who, ask, lost, out, half) {
     const w = c.who[who], seen = w?.sid && !lost ? c.items.findIndex((z) => z.id === w.at) : -1, me = c.items.findLast((z) => z.k === 'me')
     const rows = c.items.slice(seen + 1).filter((z) => z.k === 'back' || (z.k === 'me' && (z !== me || ask !== undefined)) || (z.k === 'ag' && (main(z) || z.files.length || z.parts.some((p) => p.qa) || z === half))), from = out ?? rows.findLast((z) => z.k === 'ag' && z.a !== who)?.a
-    let room = DIFF, diff = false; const kinds = new Set(), l = [], say = []
+    let room = DIFF, diff = false, pinned = -1; const kinds = new Set(), l = [], say = []
     for (const z of rows) {
       if (z.k === 'back') { const t = z.p.join('、'), x = z.left.map((f) => f.p).join('、'); kinds.add('已撤销的文件'); l.push(['已撤销', t]); say.push(`用户没有要${z.old ? `“${z.old}”那次的` : '刚才的'}改动，已经放回去了。这些文件现在是改之前的样子：${t}${x ? `\n这几个没有放回去，还是现在的样子：${x}` : ''}`); continue }
       const n = z.a === who ? '你' : NAME[z.a]
-      if (z.k === 'me') { const t = this.put(c, z).text, p = z.att?.filter((a) => a.f).length; kinds.add('你的原话'); l.push(['你的原话', t + (p ? `（附 ${p} 张图）` : '')]); say.push(`用户：${t}${p ? '（附了图片）' : ''}`); continue }
+      if (z.k === 'me') { if (z === me) pinned = say.length; const t = this.put(c, z).text, p = z.att?.filter((a) => a.f).length; kinds.add('你的原话'); l.push(['你的原话', t + (p ? `（附 ${p} 张图）` : '')]); say.push(`用户：${t}${p ? '（附了图片）' : ''}`); continue }
       if (z === half) { const t = [main(z), z.parts.filter((p) => p.kind).slice(-15).map((p) => `${did[p.kind]} ${short(p.x.split('\n')[0], 120)}${p.said === 2 ? '（用户没有同意）' : p.bad ? '（没成）' : ''}`).join('\n')].filter(Boolean).join('\n\n'); if (t) { kinds.add('当前进度'); l.push(['当前进度', t]); say.push(`${n} 做到这里停下了：${t}`) } }
       const qa = z.k === 'ag' ? z.parts.flatMap((p) => p.qa ?? []).filter(([, a]) => a).map(([q, a]) => `${q} ${a}`).join('\n') : ''; if (qa) { kinds.add('你的选择'); l.push(['你的选择', qa]); say.push(`${n} 问用户，用户的回答：\n${qa}`) }
       const t = z !== half && main(z); if (t) { kinds.add(`${NAME[z.a]} 的回复`); l.push([`${NAME[z.a]} 说`, t]); say.push(`${n}：${t}`) }
       if (z.files.length) {
-        const f = z.files.map((x) => { const h = x.h.map(([m, t]) => m === '@' ? `@@ ${t}` : m + t).join('\n'); if (!h || h.length > room) return `- ${count(x)}`; room -= h.length; diff = true; return `- ${count(x)}\n\`\`\`diff\n${h}\n\`\`\`` })
-        kinds.add('改动'); l.push(['改动', z.files.map(count).join('\n')]); say.push(`${n} 改了这些文件：\n${f.join('\n')}`)
+        const f = z.files.map((x) => { if (x.unverified) return `- ${x.p}（同期变化，归属未核实）`; const h = x.h.map(([m, t]) => m === '@' ? `@@ ${t}` : m + t).join('\n'); if (!h || h.length > room) return `- ${count(x)}`; room -= h.length; diff = true; return `- ${count(x)}\n\`\`\`diff\n${h}\n\`\`\`` })
+        kinds.add('改动'); l.push(['改动', z.files.map(count).join('\n')]); say.push(`${n} ${z.files.some(x => x.unverified) ? '运行期间这些文件发生了变化' : '改了这些文件'}：\n${f.join('\n')}`)
       }
     }
     // 太长时留住最早的一句和最近的
@@ -517,7 +539,10 @@ export class App {
     const pre = lost ? '下面是之前的对话，当前目录里就是最新的样子。接着往下做，不用复述。' : '下面是同一段对话里你还没看到的部分，当前目录里就是最新的样子，不用复述。'
     const show = l.map(([k, v]) => [k, short(v, 1200)]), brief = show.length > 12 ? [show[0], ['', `前面还有 ${show.length - 11} 段对话，已一并附上`], ...show.slice(-10)] : show
     if (left) brief.push(['', `对话过长，中间 ${left} 段未附上`]); if (diff) brief.push(['', '已附上逐行改动']); if (ask) brief.push(['交接任务', ask])
-    return { from, x: [...kinds].join('、'), l: brief, pics, text: [early.length ? `${pre}\n\n<earlier>\n${early.join('\n\n')}\n</earlier>` : '', ask ? out ? ask : `现在轮到你。${from ? NAME[from] : '上一步'}请你做：${ask}` : '', mine.text, seen < 0 && c.tree?.dir && TREE(c.tree), c.plug && PLUG, c.team && relay(who, c.team)].filter(Boolean).join('\n\n'), ...(ask === undefined && me?.skill && !AG[who].paid && { skill: me.skill }) }
+    const earlier = early.length ? `${pre}\n\n<earlier>\n${early.join('\n\n')}\n</earlier>` : '', instruction = [ask ? out ? ask : `现在轮到你。${from ? NAME[from] : '上一步'}请你做：${ask}` : '', mine.text, seen < 0 && c.tree?.dir && TREE(c.tree), c.plug && PLUG, c.team && relay(who, c.team)].filter(Boolean).join('\n\n')
+    const full = [earlier, instruction].filter(Boolean).join('\n\n'), text = AG[who].paid ? fitHandoff(pre, say, instruction, pics.length ? 65000 : 65536, pinned) : full
+    if (text !== full) brief.splice(0, brief.length, ['', '交接内容过长，已省略部分前文'], ...(ask ? [['交接任务', ask]] : []))
+    return { from, x: [...kinds].join('、'), l: brief, pics, text, ...(ask === undefined && me?.skill && !AG[who].paid && { skill: me.skill }) }
   }
 
   turn(c, a) { return this.add(c, { k: 'ag', a, job: c.job, parts: [], asks: [], files: [], live: true, ms: 0, since: Date.now() }) }
@@ -525,13 +550,45 @@ export class App {
   rest(z, live = false) { if (z.since) z.ms += Date.now() - z.since; z.since = 0; z.live = live }
   fail(c, a, err) { const z = this.turn(c, a); this.rest(z); z.err = err; this.item(c, z); this.list(c); this.ring(c, err.x, 'bad') }
 
-  start(c, who, perm = this.perm(c), { text, pics, skill }, lost = false) {
+  // 在首个快照前按真实目录排队。正在等待的任务也保留顺序，可以随时停止。
+  waitForWrite(c, who, perm, input, lost, cwd) {
+    const z = this.turn(c, who), { promise, resolve } = Promise.withResolvers()
+    const drop = () => { this.runs.delete(c.id); this.rest(z); delete z.tip; resolve() }
+    const run = { a: who, perm, cwd, cur: z, began: Date.now(), closing: promise, steps: new Map(), mine: new Map(),
+      waiting: () => { drop(); this.drop(c, z); this.start(c, who, perm, input, lost, true) },
+      stop: () => { run.stopped = true; drop(); z.cut = '已停止。发送消息即可继续。'; this.item(c, z); this.list(c); this.wake() },
+      kill: resolve }
+    z.tip = '正在等待同一工作区的写入结束'; this.runs.set(c.id, run); this.item(c, z); this.list(c)
+  }
+  wake() {
+    const earlier = []
+    for (const r of [...this.runs.values()]) {
+      if (!r.cwd || r.perm === 'view') continue
+      if (r.waiting && !earlier.some(p => over(p, physical(r.cwd))) && !this.writing(r.cwd, true)) r.waiting()
+      else if (r.waiting) earlier.push(physical(r.cwd))
+    }
+  }
+  writing(cwd, activeOnly = false) {
+    const p = physical(cwd)
+    return [...this.runs.values()].some(r => r.cwd && r.perm !== 'view' && (!activeOnly || !r.waiting) && over(physical(r.cwd), p))
+  }
+  start(c, who, perm = this.perm(c), { text, pics, skill }, lost = false, admitted = false) {
     const n = NAME[who]; if (perm === 'auto' && AG[who].paid) perm = 'work' // 按量计费的不拿钱去审查
     if (!dir(c.ws)) return this.fail(c, who, { kind: 'ws', x: '找不到工作区', more: `${c.ws}\n文件夹可能已移动或重命名。` })
+    if (AG[who].paid && c.plug) return this.fail(c, who, { kind: 'none', x: '编写插件不能使用 Harness' })
     if (AG[who].paid && this.set.paid !== 'on') return this.fail(c, who, { kind: 'none', x: `${n} 未启用`, more: '它按量计费，可以在设置的 Agent 中启用。' })
     if (!this.bins[who]) return this.fail(c, who, { kind: 'none', x: `未安装 ${n}`, more: '安装后请重新打开 Moyyi。' })
     if (this.agents[who]?.how === 'key') return this.fail(c, who, { kind: 'login', x: `${n} 当前使用按量计费的密钥`, key: 1 })
     const cwd = spot(c); if (!there(cwd)) return this.grow(c, who, perm, { text, pics, skill }, lost)
+    if (!admitted && perm !== 'view' && this.writing(cwd)) return this.waitForWrite(c, who, perm, { text, pics, skill }, lost, cwd)
+    if (AG[who].paid && inputBytes(text) > (pics?.length ? 65000 : 65536)) return this.fail(c, who, { kind: 'other', x: 'Harness 消息过长，请缩短后重发' })
+    if (AG[who].paid && c.grant?.used && !this.agents[who]?.sharedBudget) return this.fail(c, who, { kind: 'other', x: '请更新 Harness 后再继续接力' })
+    const paid = AG[who].paid && allowance(c)
+    if (AG[who].paid) {
+      if (!paid) return this.fail(c, who, c.grant.pending ? { kind: 'other', x: '上次请求状态未知，自动重试已暂停' } : harnessError({ code: 'limit' }, c.grant.max))
+      this.store.now(c)
+      if (this.store.bad.has(c.id)) { paid.settle(true); return this.fail(c, who, { kind: 'other', x: '无法保存请求额度' }) }
+    }
     const steps = new Map(), snap = perm === 'view' ? undefined : this.snap(cwd), ready = snap?.before(), segs = new Set(), w = c.who[who] ??= {}; if (lost) { delete w.sid; delete w.at; delete w.ctx }
     const mod = this.mod(c, who); if (mod.m || mod.e) w.mod = 1
     // 这个项目记下的约定。接着旧对话时，Claude Code 和 Codex 用的还是当时的说明，所以变了就跟着这句话再带一次；Harness 每次都读新的
@@ -539,17 +596,20 @@ export class App {
     // 它有了动静，才算看过前面这些
     const by = skill && this.skill(c, who, skill); let named = by?.n; const seen = () => { w.at = run.cur.id; if (mark) w.memo = mark; else delete w.memo; if (named) { run.cur.parts.push({ kind: 'skill', x: named }); named = undefined } }
     const before = perm !== 'view' && this.plugs?.live('before').length ? (s, tool) => this.gate(c, run, s, tool) : undefined, own = this.own(c, perm), tools = own.length || this.plugs?.live('tools').length ? this.tools(c, perm, () => run, own) : undefined
-    const run = AG[who].run({ bin: this.bins[who], cwd, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at, memo, skill: by, used: w.ctx?.n }, {
+    const finished = Promise.withResolvers()
+    const run = AG[who].run({ bin: this.bins[who], cwd, remaining: paid?.remaining, env: this.env, text, pics, heard: c.items.findLast((z) => z.k === 'me')?.x, resume: w.sid, perm, model: mod.m, effort: mod.e, fall: w.mod && this.fall(who, mod.m), light: this.light(who, mod.m), mute: who === 'claude' ? this.set.mute : undefined, ready, before, desk: tools?.at, memo, skill: by, used: w.ctx?.n }, {
       quota: (l) => { this.left[who] = { at: Date.now(), l: l.map((x) => ({ ...x, p: Math.max(0, Math.round(x.p)) })) }; this.seen() },
       sid: (s) => { w.sid = s }, model: (m) => { w.model = m; this.emit({ e: 'model', id: c.id, a: who, model: m }) },
       ctx: (x) => this.used(c, who, x), pack: (x) => { const z = run.cur; if (x === undefined) z.tight = 1; else delete z.tight; if (x) this.packed(c, who, z, x); else this.item(c, z) },
       // 按量计费的，记下这一段请求了几次
-      used: (n, max) => { const z = run.cur, rest = [...run.bill].reduce((s, [y, k]) => y === z ? s : s + k, 0); run.bill.set(z, n - rest); z.use = { n: n - rest, max }; this.item(c, z) },
+      limit: n => paid.limit(n),
+      dispatched: n => paid.dispatched(n),
+      used: (n, max, usage) => { paid.dispatched(n); c.grant.last = usage; const z = run.cur, rest = [...run.bill].reduce((s, [y, k]) => y === z ? s : s + k, 0); run.bill.set(z, n - rest); z.use = { n: n - rest, max }; this.item(c, z) },
       block: () => { seen(); run.cur.parts.push({ x: '' }); this.item(c, run.cur) },
       text: (d) => { const l = run.cur.parts; if (l.at(-1)?.x === undefined || l.at(-1).kind) l.push({ x: '' }); l.at(-1).x += d; this.item(c, run.cur) },
       step: (id, s) => { if (steps.has(id)) return; seen(); const p = { ...s, on: 1, at: Date.now() }; if (s.kind === 'app') { const o = own.find((t) => t.n === s.x); p.app = s.x; if (o) Object.assign(p, { kind: 'other', x: o.t }); else tools?.all.then((l) => { p.x = l.find((t) => t.n === s.x)?.t ?? s.x; this.item(c, run.cur) }) } steps.set(id, { p, z: run.cur }); run.cur.parts.push(p); this.item(c, run.cur) },
       result: (id, r) => {
-        const s = steps.get(id); if (!s) return; s.end = 1; delete s.p.on; s.p.ms = Date.now() - s.p.at; delete s.p.at; if (s.p.kind !== 'ask') s.p.out = r.out; if (r.bad) s.p.bad = 1; const own = id.split(':')[0], held = run.held.get(own); if (held) { s.p.said = 3; s.p.by = held.t; s.p.out = held.x }
+        const s = steps.get(id); if (!s) return; s.end = 1; if (r.snapshot) s.snapshot = r.snapshot; delete s.p.on; s.p.ms = Date.now() - s.p.at; delete s.p.at; if (s.p.kind !== 'ask') s.p.out = r.out; if (r.bad) s.p.bad = 1; const own = id.split(':')[0], held = run.held.get(own); if (held) { s.p.said = 3; s.p.by = held.t; s.p.out = held.x }
         // 改了文件却没先来问，说明插件被绕过去了，得让你知道
         if (before && s.p.kind === 'edit' && !r.bad && !run.gated.has(own)) for (const p of this.plugs.live('before')) this.plugs.hurt(p, `${NAME[who]} 有一次修改文件时未通知插件`)
         for (const o of r.files) { segs.add(s.z); const f = s.z.files.find((x) => x.p === o.p); if (f) { f.add += o.add; f.del += o.del; f.gone = o.gone; f.h.push(['@', '', ...(o.n ?? [])], ...o.h) } else s.z.files.push(o) }
@@ -564,15 +624,16 @@ export class App {
       vet: (id, why) => { const s = steps.get(id); if (!s) return; if (why === undefined) s.p.eye = 1; else delete s.p.eye; if (typeof why === 'string') { s.p.said = 5; if (why) s.p.why = why } this.item(c, s.z) },
       tip: (x) => { run.cur.tip = x; this.item(c, run.cur) },
       unask: (id) => { run.cur.asks = run.cur.asks.filter((a) => a.id !== id); if (!run.cur.asks.length) run.cur.since ||= Date.now(); this.item(c, run.cur); this.list(c) },
-      end: (err) => {
+      end: (err, clean) => {
+        if (paid) { paid.settle(clean); this.store.now(c) }
         const z = run.cur; tools?.close(); delete z.tight; segs.add(z); for (const { p } of steps.values()) { delete p.on; delete p.at; delete p.eye }
-        this.rest(z); z.asks = []; this.item(c, z); run.closing = this.changed(c, [...segs], snap, ready, steps, run.began).then(() => this.finish(c, run, z, perm, lost, err))
+        this.rest(z); z.asks = []; this.item(c, z); run.closing = this.changed(c, [...segs], snap, ready, steps, run.began).then(() => this.finish(c, run, z, perm, lost, err)).finally(() => { finished.resolve(); if (!this.off) this.wake() })
       },
     })
-    const stop = run.stop; Object.assign(run, { a: who, cwd, tools, steps, perm, snap, began: Date.now(), bill: new Map(), gated: new Set(), skip: new Set(), held: new Map(), mine: new Map(), nod: new Map(), stop: () => { run.stopped = true; stop() } })
+    const stop = run.stop; Object.assign(run, { a: who, cwd, finished: finished.promise, tools, steps, perm, snap, began: Date.now(), bill: new Map(), gated: new Set(), skip: new Set(), held: new Map(), mine: new Map(), nod: new Map(), stop: () => { run.stopped = true; stop() } })
     this.runs.set(c.id, run); run.cur = this.turn(c, who); this.list(c)
   }
-  /** 每个文件夹留一份文件状态反复用；两段对话同时在一个文件夹里做时，后来的另开一份 */
+  /** 每个目录复用一份快照。前一轮取消时尚未结束的快照单独清理。 */
   snap(ws) { const s = this.snaps.get(ws); if (s && !s.busy) return s; const n = new Snap(ws, this.env, this.store.snaps); if (!s) this.snaps.set(ws, n); return n }
   /** 收尾：把这一轮的改动换成前后真正比出来的，命令改的也算。比不了就留着编辑工具报的。 */
   async changed(c, segs, snap, ready, steps, began) {
@@ -584,34 +645,69 @@ export class App {
     const seen = new Set(net.map((f) => f.p))
     // 没跑过命令，却有别的文件变了，那是你自己或别的程序改的，不算在它头上
     const list = [...net.filter((f) => mine.has(f.p) || ran).map((f) => mine.has(f.p) ? f : { ...f, by: 1 }), ...told.filter((f) => !seen.has(f.p) && (isAbsolute(f.p) || snap.skip?.has(f.p)))]
-    if (!c.plug) try { this.keep1(c, kept, list, began) } catch (e) { process.stderr.write(e.stack + '\n') } free()
+    const receipts = segs.at(-1).a === 'harness' ? [...steps.values()].flatMap(s => s.snapshot ? [s.snapshot] : []) : undefined
+    if (receipts) for (const f of list) if (!kept.some(k => k.p === f.p)) f.unverified = true
+    if (!c.plug) try { this.keep1(c, kept, list, began, receipts) } catch (e) { process.stderr.write(e.stack + '\n') } free()
     for (const z of segs) { z.files = z === segs.at(-1) ? list : []; if (c.items.includes(z)) this.item(c, z) }
   }
 
   /* 放回去 */
   /** 记下每个文件这一轮前后的样子。一件事里有好几轮就接起来；中间别人动过、接不上的，就不能放回去 */
-  keep1(c, kept, list, at) {
+  keep1(c, kept, list, at, receipts) {
     let j = c.back?.at(-1); if (j?.job !== c.job) j = undefined; const born = (p) => { try { return lstatSync(join(spot(c), p)).birthtimeMs } catch { return Infinity } }
-    const B = this.store.back, seen = new Map(list.map((f) => [f.p, f])), old = new Set(list.map((f) => f.was).filter(Boolean)), now = kept.filter((k) => seen.has(k.p) || old.has(k.p)).map(({ p, f }) => ({ p, b: f ? B.look(f, c.id) : f, a: B.look(join(spot(c), p)), ...(f === '' && !seen.get(p)?.was && born(p) < (j?.at ?? at) && { no: '不是这次新建的' }), ...(seen.get(p)?.by && { by: 1 }), ...(old.has(p) && !seen.has(p) && { via: 1 }) }))
+    const B = this.store.back, seen = new Map(list.map(f => [f.p, f])), old = new Set(list.map(f => f.was).filter(Boolean))
+    const now = kept.filter(k => seen.has(k.p) || old.has(k.p)).map((k) => {
+      const { p, f } = k, before = f === '' ? { hash: null } : {}, after = {}, entry = seen.get(p)
+      const item = { ...B.record(c.id, spot(c), k, receipts && before, after), ...(f === '' && !entry?.was && born(p) < (j?.at ?? at) && { no: '不是这次新建的' }), ...(entry?.by && { by: 1 }), ...(old.has(p) && !entry && { via: 1 }) }
+      if (receipts) {
+        const stamp = !item.by && !entry?.was && !item.via && verifiedEdit(receipts.filter(r => r.path === p), p, before, after)
+        if (stamp && (k.mode === undefined || stamp.beforeMode === k.mode)) item.proof = stamp
+        else { item.blocked = true; item.no = '无法确认改动归属'; if (entry) entry.unverified = true }
+      }
+      return item
+    })
     for (const f of list) if (!kept.some((k) => k.p === f.p)) now.push({ p: f.p }) // 工作区外面的、.gitignore 挡住的，没有留底
     // 只改了名字大小写的，在苹果的磁盘上是同一个文件，不动它
-    const low = (p) => p.normalize('NFC').toLowerCase(), n = new Map(); for (const f of now) n.set(low(f.p), (n.get(low(f.p)) ?? 0) + 1); for (const f of now) if (f.no || n.get(low(f.p)) > 1) delete f.b // 这件事之前就有的文件，不管怎么来的，都不能删
+    const low = (p) => p.normalize('NFC').toLowerCase(), n = new Map(); for (const f of now) n.set(low(f.p), (n.get(low(f.p)) ?? 0) + 1); for (const f of now) if ((f.no && !f.blocked) || n.get(low(f.p)) > 1) delete f.b // 这件事之前就有的文件，不管怎么来的，都不能删
     if (!now.length) return; if (!j) (c.back ??= []).push(j = { job: c.job, at, f: [] })
-    for (const f of now) { const o = j.f.find((x) => x.p === f.p); if (!o) j.f.push(f); else { o.b = o.a !== undefined && o.a === f.b ? o.b : undefined; o.a = f.a; if (!f.by) delete o.by } }
-    j.f = j.f.filter((f) => f.b === undefined || f.b !== f.a)
+    for (const f of now) { const o = j.f.find((x) => x.p === f.p); if (!o) j.f.push(f); else {
+      if (o.a === undefined || o.a !== f.b || (o.afterMode !== undefined && f.beforeMode !== undefined && o.afterMode !== f.beforeMode)) delete o.b
+      if (f.blocked || !!o.proof !== !!f.proof || (o.proof && o.proof.afterMode !== f.proof.beforeMode)) { o.blocked = true; o.no = '无法确认改动归属' }
+      if (o.proof && f.proof) {
+        if (!f.proof.startIdentity || !o.proof.identity || o.proof.identity.some((x, i) => x !== f.proof.startIdentity[i])) { o.blocked = true; o.no = '无法确认改动归属' }
+        o.proof.identity = f.proof.identity; o.proof.afterMode = f.proof.afterMode; o.proof.snapshots.push(...f.proof.snapshots) }
+      else if (!o.blocked) delete o.proof
+      o.a = f.a; o.afterMode = f.afterMode; if (!f.by) delete o.by
+    } }
+    j.f = j.f.filter((f) => f.b === undefined || f.b !== f.a || (f.beforeMode !== undefined && f.beforeMode !== f.afterMode))
   }
   /** 下一次能放回去的是哪件事。view 是给界面看的：几个文件，几个是跑命令期间变的，是不是刚做完的这件 */
   backs(c, view) {
-    const j = c.back?.findLast((x) => !x.off), ok = j?.f.filter((f) => f.b !== undefined && f.a !== undefined) ?? []; if (!ok.length || this.busy(c) || (c.tree && !there(spot(c)))) return
+    const j = c.back?.findLast((x) => !x.off), ok = j?.f.filter((f) => !f.blocked && f.b !== undefined && f.a !== undefined) ?? []; if (!ok.length || this.busy(c) || (c.tree && !there(spot(c)))) return
     const n = (l) => l.filter((f) => !f.via).length; return view ? { n: n(ok), by: n(ok.filter((f) => f.by)), job: j.job } : { j, ok }
   }
   /** 别的对话正在同一个文件夹里改东西，这时换文件会打架 */
-  clash(c, x, p = spot(c)) { const b = [...this.runs].some(([id, r]) => id !== c.id && r.cwd && r.perm !== 'view' && over(r.cwd, p)); if (b) this.emit({ e: 'tip', t: c.t, x: `另一个对话正在此文件夹中运行，停止后才能${x}` }); return b }
+  clash(c, x, p = spot(c)) { const b = [...this.runs].some(([id, r]) => id !== c.id && r.cwd && r.perm !== 'view' && over(physical(r.cwd), physical(p))); if (b) this.emit({ e: 'tip', t: c.t, x: `另一个对话正在此文件夹中运行，停止后才能${x}` }); return b }
+  /** 恢复旧版本会产生新 inode。只衔接经核实、内容和权限连续的相邻两次改动。 */
+  restored(c, job, paths) {
+    const prev = c.back.slice(0, c.back.indexOf(job)).reverse()
+    for (const p of paths) {
+      const curr = job.f.find(f => f.p === p)
+      if (!curr?.proof?.startIdentity) continue
+      const prior = prev.map(j => j.f.find(f => f.p === p)).find(Boolean)
+      if (!prior?.proof || prior.a !== curr.b || prior.proof.afterMode !== curr.proof.beforeMode) continue
+      if (prior.proof.identity?.every((x, i) => x === curr.proof.startIdentity[i])) {
+        curr.proof.previous = prior.proof.snapshots.at(-1)
+        prior.proof.identity = curr.proof.identity
+        curr.proof.startIdentity = curr.proof.identity
+      }
+    }
+  }
   /** 把最近一件事的改动放回去。own 是只放回它亲手改的，跑命令期间变的不动 */
   undo(c, own) {
     const x = this.backs(c); if (!x || this.clash(c, '撤销')) return; x.j.t = Date.now(); const { j } = x, z = c.items.at(-1), go = own ? x.ok.filter((f) => !f.by) : x.ok, name = (l) => l.filter((p) => !j.f.find((f) => f.p === p)?.via)
-    const r = this.store.back.turn(c.id, spot(c), go.map((f) => ({ p: f.p, from: f.a, to: f.b })), j.at); if (!r.ok.length) return this.emit({ e: 'tip', t: c.t, x: `未能撤销：${r.left[0] ? `${r.left[0].p} ${r.left[0].x}` : '没有可撤销的改动'}` })
-    j.off = r.ok; const left = [...j.f.filter((f) => !go.includes(f)).map((f) => ({ p: f.p, x: x.ok.includes(f) ? '在运行命令期间变化' : f.no ?? '没有备份' })), ...r.left].filter((f) => name([f.p]).length)
+    const r = this.store.back.turn(c.id, spot(c), go.map((f) => change(f)), j.at); if (!r.ok.length) return this.emit({ e: 'tip', t: c.t, x: `未能撤销：${r.left[0] ? `${r.left[0].p} ${r.left[0].x}` : '没有可撤销的改动'}` })
+    this.restored(c, j, r.ok); j.off = r.ok; const left = [...j.f.filter((f) => !go.includes(f)).map((f) => ({ p: f.p, x: x.ok.includes(f) ? '在运行命令期间变化' : f.no ?? '没有备份' })), ...r.left].filter((f) => name([f.p]).length)
     const was = z.k === 'end' && !z.ok ? { id: z.id } : z.err && !z.err.gone ? { id: z.id, err: 1 } : undefined; if (was?.err) { z.err.gone = 1; delete z.err.wait } else if (was) z.ok = 2
     const l = c.items.filter((y) => y.k === 'ag' && y.job === j.job), old = j.job !== c.job && c.items.find((y) => y.id === j.job)?.x; for (const y of l) if (y.files.length) y.off = r.ok // 按文件记，没放回去的照样算改动
     this.add(c, { k: 'back', job: j.job, p: name(r.ok).length ? name(r.ok) : r.ok, left, was, ...(old && { old: short(old.replace(/\s+/g, ' '), 40) }), ...(l.some((y) => y.part) && { part: 1 }) }); this.store.now(c); this.whole(c); this.list(c); this.weigh(c)
@@ -619,7 +715,14 @@ export class App {
   /** 又想要了，再放上来 */
   redo(c) {
     const z = c.items.at(-1), j = z?.k === 'back' && c.back?.find((x) => x.job === z.job); if (!j?.off || this.busy(c) || !there(spot(c)) || this.clash(c, '恢复')) return
-    const r = this.store.back.turn(c.id, spot(c), j.f.filter((f) => j.off.includes(f.p)).map((f) => ({ p: f.p, from: f.b, to: f.a })), j.t); if (r.left.length) this.emit({ e: 'tip', t: c.t, x: `${r.ok.length ? '部分改动未恢复' : '未能恢复'}：${r.left[0].p} ${r.left[0].x}` }); if (!r.ok.length) return
+    const r = this.store.back.turn(c.id, spot(c), j.f.filter((f) => j.off.includes(f.p)).map((f) => change(f, true)), j.t); if (r.left.length) this.emit({ e: 'tip', t: c.t, x: `${r.ok.length ? '部分改动未恢复' : '未能恢复'}：${r.left[0].p} ${r.left[0].x}` }); if (!r.ok.length) return
+    // 连续重做时，下一个被撤销的编辑依赖刚由我们恢复的文件。
+    for (const p of r.ok) {
+      const stamp = j.f.find(f => f.p === p)?.proof
+      if (!stamp?.identity) continue
+      const next = c.back.slice(c.back.indexOf(j) + 1).map(k => k.f.find(f => f.p === p)).find(Boolean)?.proof
+      if (next?.previous && next.previous === stamp.snapshots.at(-1)) next.identity = next.startIdentity = stamp.identity
+    }
     const rest = j.off.filter((p) => !r.ok.includes(p)); delete j.off; c.items.pop(); const w = z.was && c.items.find((y) => y.id === z.was.id); if (w && z.was.err) delete w.err.gone; else if (w) delete w.ok
     for (const y of c.items) if (y.job === j.job && y.off) { if (rest.length) y.off = rest; else delete y.off } this.store.now(c); this.whole(c); this.list(c); this.weigh(c)
   }
@@ -633,7 +736,7 @@ export class App {
     if (err?.kind === 'lost' && !lost) { this.drop(c, z); const h = c.items.at(-1); if (h?.k === 'ho') this.drop(c, h); return this.go(c, run.a, perm, h?.ask, true, h?.out, c.items.find((x) => x.id === h?.half)) }
     if (err) z.err = err; if (err?.kind === 'login') this.look()
     if (err?.kind === 'limit') { this.out[run.a] = err.at ?? Date.now() / 1000 + 3600; this.seen() } else if (!err && !run.stopped && this.out[run.a]) { delete this.out[run.a]; this.seen() }
-    const n = this.next(c, run.a, z); this.item(c, z)
+    const next = this.next(c, run.a, z), n = run.declined ? undefined : next; this.item(c, z)
     this.plugs?.tell('after', { agent: run.a, ws: spot(c), chat: c.t, how: err ? 'error' : run.stopped ? 'stopped' : 'done', said: main(z), files: z.files.map((f) => ({ path: isAbsolute(f.p) ? f.p : join(spot(c), f.p), add: f.add, del: f.del, gone: !!f.gone })), next: err || run.stopped ? undefined : n?.to })
     if (n && !err && !run.stopped) { if (++c.hops <= MOST) return this.go(c, n.to, perm, n.ask); z.err = { kind: 'many', x: `已交接 ${MOST} 次，仍未完成`, more: '接力已暂停。请说明接下来怎么做，发送后继续。' } }
     const p = c.plug && this.plugs?.get(c.plug)

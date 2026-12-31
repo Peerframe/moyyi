@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
-import { Back } from '../core/back.js'
+import { Back, change } from '../core/back.js'
 import { Snap } from '../core/snap.js'
 import { it, team } from './kit.js'
 
@@ -16,9 +16,9 @@ const scene = (git) => async (t) => {
   if (git) { g('init', '-q'); g('add', '-A'); g('commit', '-qm', '1'); appendFileSync(at('mod.md'), '没提交的\n') }
   const s = new Snap(ws, { PATH: process.env.PATH, HOME: process.env.HOME }, join(root, 'home')), B = new Back(join(root, 'back')), was = look(ws), t0 = Date.now(); assert.equal(await s.before(), true)
   writeFileSync(at('crlf.txt'), 'c\r\n'); chmodSync(at('run.sh'), 0o644); renameSync(at('旧名.txt'), at('新名.txt')); writeFileSync(at('secret'), 'y\n'); rmSync(at('link')); writeFileSync(at('p.png'), 'no'); writeFileSync(at('空.txt'), '有了\n'); rmSync(at('gone.md')); writeFileSync(at('mod.md'), '换了\n'); mkdirSync(at('新/深'), { recursive: true }); writeFileSync(at('新/深/a.txt'), 'n\n'); writeFileSync(at('空的/b.txt'), 'n\n')
-  const now = look(ws), net = await s.after([], true), list = s.kept.map(({ p, f }) => ({ p, from: B.look(at(p)), to: f && B.look(f, 'c') })); s.done(); assert.ok(net.length >= 10 && net.some((f) => f.was === '旧名.txt')); assert.ok(list.every((x) => x.from !== undefined && x.to !== undefined), JSON.stringify(list))
+  const now = look(ws), net = await s.after([], true), saved = s.kept.map(k => B.record('c', ws, k)), list = saved.map(f => change(f)); s.done(); assert.ok(net.length >= 10 && net.some((f) => f.was === '旧名.txt')); assert.ok(list.every((x) => x.from !== undefined && x.to !== undefined), JSON.stringify(list))
   assert.deepEqual(B.turn('c', ws, list, t0).left, []); assert.deepEqual(look(ws), was, '撤销'); assert.ok(existsSync(at('空的')), '原来就有的空文件夹留着'); assert.ok(!existsSync(at('新')), '新建的空文件夹收走')
-  assert.deepEqual(B.turn('c', ws, list.map((x) => ({ p: x.p, from: x.to, to: x.from }))).left, []); assert.deepEqual(look(ws), now, '恢复改动')
+  assert.deepEqual(B.turn('c', ws, saved.map(f => change(f, true))).left, []); assert.deepEqual(look(ws), now, '恢复改动')
   // 后来又改过的不碰
   writeFileSync(at('mod.md'), '你自己改的\n'); const r = B.turn('c', ws, list, t0); assert.deepEqual(r.left, [{ p: 'mod.md', x: '之后又有改动' }]); assert.equal(readFileSync(at('mod.md'), 'utf8'), '你自己改的\n'); assert.ok(existsSync(at('gone.md')))
   B.sweep('c', []); assert.deepEqual(readdirSync(join(root, 'back/c')), [])
@@ -40,6 +40,19 @@ test.describe('不对，放回去', { concurrency: 4 }, () => {
     await app.do({ c: 'redo', id: c.id }); assert.equal(readFileSync(join(ws, 'a.css'), 'utf8'), '新的样子\n'); assert.equal(app.brief(c).wait, true); assert.equal(c.items.at(-1).k, 'end'); assert.equal(c.items.find((z) => z.files?.length).off, undefined)
     await app.do({ c: 'undo', id: c.id }); await talk('换掉：a.css=再来一次', { id: c.id, ...o }); await done(c); const s = model.seen.findLast((x) => x.said.includes('再来一次') && !x.n).said; assert.match(s, /用户没有要刚才的改动，已经放回去了。这些文件现在是改之前的样子：a\.css/); assert.equal(readFileSync(join(ws, 'a.css'), 'utf8'), '再来一次\n')
     await app.do({ c: 'redo', id: c.id }); assert.equal(readFileSync(join(ws, 'a.css'), 'utf8'), '再来一次\n', '又说了新的，旧的就不能再放上来'); assert.equal(c.back.length, 1)
+  })
+  it('同一份内容的不同权限各自保留，重开后重做，手动改过权限的跳过', async ({ app, open, ws, talk, done }) => {
+    const mode = (p) => lstatSync(join(ws, p)).mode & 0o777
+    writeFileSync(join(ws, 'old.sh'), 'original\n'); chmodSync(join(ws, 'old.sh'), 0o650)
+    const c = await done(await talk('跑：echo same > old.sh; cp old.sh private; cp old.sh shared; cp old.sh manual; chmod 644 old.sh manual; chmod 600 private; chmod 640 shared', { perm: 'free' }))
+    assert.deepEqual(['old.sh', 'private', 'shared', 'manual'].map(mode), [0o644, 0o600, 0o640, 0o644])
+    chmodSync(join(ws, 'manual'), 0o600)
+    await app.do({ c: 'undo', id: c.id })
+    assert.equal(mode('old.sh'), 0o650); assert.equal(mode('manual'), 0o600)
+    assert.ok(!existsSync(join(ws, 'private')) && !existsSync(join(ws, 'shared')))
+    assert.deepEqual(c.items.at(-1).left, [{ p: 'manual', x: '之后又有改动' }])
+    app.quit(); const next = open(); await next.do({ c: 'redo', id: c.id })
+    assert.deepEqual(['old.sh', 'private', 'shared', 'manual'].map(mode), [0o644, 0o600, 0o640, 0o600])
   })
   it('接力改了几个文件，一次全放回去，新建的也收走', async ({ app, ws, talk, done }) => { const was = look(ws), c = await done(await talk('接力，Claude Code 改，改完给 Codex 检查', team)); assert.ok(existsSync(join(ws, 'nav.css'))); assert.equal(app.brief(c).back.n, 2); await app.do({ c: 'undo', id: c.id }); assert.deepEqual(look(ws), was); assert.deepEqual(c.items.at(-1).p.sort(), ['hero.css', 'nav.css']) })
   it('仅撤销 Agent 的改动：跑命令期间变的留着，还算改动；放上来以后又能全部放', async ({ app, ws, talk, done, until }) => {
