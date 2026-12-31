@@ -26,7 +26,7 @@ function hot(code, words) {
 }
 function askDock(c, z) {
   const a = z.asks[0], own = a.id.startsWith('plug'), say = (m) => () => post({ c: 'answer', id: c.id, ask: a.id, ...m })
-  return dockBox(' w nt', h('div', { class: 'dq' }, h('h2', null, C(a.t), z.asks.length > 1 ? h('small', null, `1 / ${z.asks.length}`) : null), a.why ? h('p', null, C(a.why)) : null, a.note ? h('p', null, own ? C(a.note) : T`${WHO[z.a]} 的说明：${a.note}`) : null,
+  return dockBox(' w nt', h('div', { class: 'dq' }, h('h2', null, C(a.t), z.asks.length > 1 ? h('small', null, `1 / ${z.asks.length}`) : null), a.why ? h('p', null, C(a.why)) : null, a.note ? h('p', null, own ? C(a.note) : T`${by(z)} 的说明：${a.note}`) : null,
     a.risk ? h('div', { class: 'tgs' }, a.risk.l.map(([k, t]) => h('span', { class: 'tg' + (k === 'net' ? '' : ' r') }, ic(TAG[k], 14), C(t)))) : null, h('pre', { tabindex: 0 }, hot(a.risk ? a.code : a.code.split('\n').map((x) => C(x)).join('\n'), a.risk?.hot)),
     h('div', { class: 'bs' }, a.may ? h('button', { class: 'bt q', onclick: say({ ok: true, all: true }) }, T`本次对话始终允许 ${a.may.join(T('、'))}`) : null, h('i', { class: 'gap' }), h('button', { class: 'bt', onclick: say({ ok: false }) }, T('拒绝')), h('button', { class: 'bt pr', onclick: say({ ok: true }) }, T('允许一次')))))
 }
@@ -56,8 +56,8 @@ function wrongBox(c, z) {
 function stepDock(c) {
   const l = turns(c), ag = l.filter((x) => x.k === 'ag'), now = ag.at(-1); if (!now?.live || (ag.length < 2 && !(c.team?.length > 1))) return null
   const next = (c.team ?? []).filter((a) => !ag.some((z) => z.a === a)), op = !!S.ex['steps:' + c.id], ask = (z) => { const p = l[l.indexOf(z) - 1]; return p?.k === 'ho' && p.ask ? C(p.ask) : '' }, on = now.parts.findLast((p) => p.on && p.kind !== 'quiet'), tick = (z) => h('time', { 'data-t': z.live && z.since ? z.since - z.ms : undefined }, time(spent([z]))), what = (z) => ask(z) || summary(z) || T('开始处理')
-  return dockBox('', h('button', { class: 'dr', 'aria-expanded': String(op), onclick: () => { S.ex['steps:' + c.id] = !op; draw() } }, h('i', { class: 'sp' }), h('b', null, T`第 ${ag.length} 步，${WHO[now.a]}`), h('span', { class: 'g' }, on ? doing(on) : T`接下来${next.length ? T`由 ${WHO[next[0]]} 处理` : T('可能继续交接，或由你确认')}`), tick(now), h('i', { class: 'cv' + (op ? ' o' : '') }, ic('chev', 14))),
-    op ? h('ol', { class: 'sts' }, ag.map((z) => h('li', { key: z.id }, z === now ? h('i', { class: 'sp' }) : h('i', { class: 'ck' }, ic('check', 11)), h('span', { class: 'nm1' }, h('i', { class: 'd d-' + z.a }), WHO[z.a]), h('span', { title: what(z) }, what(z)), tick(z))), next.map((a) => h('li', { key: a, class: 'off' }, h('i', { class: 'rg' }), h('span', { class: 'nm1' }, h('i', { class: 'd d-' + a }), WHO[a]), h('span', null, T('等待交接')))), h('li', { key: T('你'), class: 'off' }, h('i', { class: 'rg' }), h('span', { class: 'nm1' }, T('你')), h('span', null, T('确认改动')))) : null)
+  return dockBox('', h('button', { class: 'dr', 'aria-expanded': String(op), onclick: () => { S.ex['steps:' + c.id] = !op; draw() } }, h('i', { class: 'sp' }), h('b', null, T`第 ${ag.length} 步，${by(now)}`), h('span', { class: 'g' }, on ? doing(on) : T`接下来${next.length ? T`由 ${whoIs(next[0], c)} 处理` : T('可能继续交接，或由你确认')}`), tick(now), h('i', { class: 'cv' + (op ? ' o' : '') }, ic('chev', 14))),
+    op ? h('ol', { class: 'sts' }, ag.map((z) => h('li', { key: z.id }, z === now ? h('i', { class: 'sp' }) : h('i', { class: 'ck' }, ic('check', 11)), h('span', { class: 'nm1' }, h('i', { class: 'd d-' + z.a }), by(z)), h('span', { title: what(z) }, what(z)), tick(z))), next.map((a) => h('li', { key: a, class: 'off' }, h('i', { class: 'rg' }), h('span', { class: 'nm1' }, h('i', { class: 'd d-' + a }), whoIs(a, c)), h('span', null, T('等待交接')))), h('li', { key: T('你'), class: 'off' }, h('i', { class: 'rg' }), h('span', { class: 'nm1' }, T('你')), h('span', null, T('确认改动')))) : null)
 }
 /** 没做成：额度、登录、文件夹、插件 */
 function trouble(c, z) {
@@ -71,7 +71,9 @@ function trouble(c, z) {
     return card(e.x, `${e.paid ? T('继续使用会产生额外费用，已暂停。') : ''}${at ? T`额度将在 ${at} 恢复。` : e.more && !e.paid ? e.more + '\n' : ''}${z.parts.length ? T('已完成的改动会保留') : T('对话会保留')}${to ? T('，可以由其他 Agent 继续。') : T('，恢复后可以继续。')}`,
       l ? h('div', { class: 'tgs' }, h('span', { class: 'tg' }, h('i', { class: 'd d-' + to }), T`${WHO[to]} 剩余 ${Math.min(...l.map((x) => x.p))}%`)) : null, at && e.at > Date.now() / 1000 ? bt(T`${at} 自动继续`, { c: 'later', on: true }) : again, to ? bt(T`由 ${WHO[to]} 继续`, { c: 'swap' }, 1) : null)
   }
-  return card(e.x, e.more, null, e.kind === 'none' ? null : again)
+  if (e.get) return card(e.x, e.more, null, again, bt(T('安装'), { c: 'install', a: z.a }, 1))
+  const s = e.bad && svcOf(e.svc), pay = s && known(s.url)?.[5], to = !s ? null : e.bad === 'key' ? [T('更换密钥'), () => { S.dlg = { k: 'svc', id: s.id, w: 'key', key: '' }; draw(); focus('svkey') }] : e.bad === 'pay' && pay ? [T('前往充值'), () => link(pay)] : null
+  return card(e.x, e.more, null, e.kind === 'none' ? null : again, to && h('button', { class: 'bt pr', onclick: to[1] }, to[0]))
 }
 I.time = '<circle cx="9" cy="9" r="6.300"/><path d="M9 5.500V9l2.300 1.600"/>'
 
@@ -93,5 +95,5 @@ const NEED = tt(() => ({ ask: T('待批准'), pick: T('待选择'), end: T('待�
 function pending() {
   const l = [...S.chats.values()].sort((a, b) => b.at - a.at), w = l.filter((c) => c.wait), r = l.filter((c) => c.run && !c.wait), at = (c) => c.plug ? T('插件') : nm(c.ws)
   const row = (c, icon, x, end) => h('button', { key: c.id, class: 'ti', onclick: () => open(c.id) }, h('i', { class: 'sl0' }, icon), h('span', null, h('b', null, c.t), h('small', null, x)), end), few = (t, l, f) => l.length ? h('section', { key: t, class: 'td' }, h('h2', null, t), l.slice(0, 4).map(f)) : null
-  return [few(T('待处理'), w, (c) => row(c, h('i', { class: 'dt' }), T`${at(c)}，${C(c.say) ?? ''}`, h('em', null, needs(c)))), few(T('运行中'), r, (c) => row(c, h('i', { class: 'sp' }), T`${at(c)}，${WHO[c.a] ?? ''}`, c.began ? h('time', { 'data-t': c.began }, time(Date.now() - c.began)) : null))]
+  return [few(T('待处理'), w, (c) => row(c, h('i', { class: 'dt' }), T`${at(c)}，${C(c.say) ?? ''}`, h('em', null, needs(c)))), few(T('运行中'), r, (c) => row(c, h('i', { class: 'sp' }), T`${at(c)}，${whoIs(c.a, c)}`, c.began ? h('time', { 'data-t': c.began }, time(Date.now() - c.began)) : null))]
 }

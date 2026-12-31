@@ -3,71 +3,69 @@
 const WHEN = tt(() => ({ before: T('Agent 修改文件或运行命令之前'), after: T('每轮对话结束后'), minute: T('每分钟检查一次'), page: T('打开插件页面时'), tools: T('对话中由 Agent 调用') }))
 const EX = tt(() => [[T('推送代码之前先向我确认'), 'before'], [T('等待我超过 10 分钟时发送提醒'), 'minute'], [T('用一个页面列出每次修改的文件'), 'page']]), LOTS = 6 // 多到这个数才有搜索
 /** 打开插件页。给了 id 就点开那个，'+' 是要加一个 */
-function plugs(id) { S.v = 'plugs'; if (id) S.kind = 'plug'; if (S.kind === 'skill') askSkills(); if (!id && narrow()) S.skl = null; if (id && id !== '+') S.pl = id; else if (!id && narrow()) S.pl = null; if (S.plugs.some((p) => p.id === S.pl)) post({ c: 'plug', do: 'see', p: S.pl }); leave(); if (id === '+') { S.dlg = { k: 'add' }; draw(); focus('pi') } }
+function plugs(id) { S.v = 'plugs'; if (id) S.kind = 'plug'; if (S.kind === 'skill') askSkills(); if (!id && narrow()) S.skl = S.pl = null; if (id && id !== '+') S.pl = id; S.kept0 = null; leave(); if (id === '+') { S.dlg = { k: 'add' }; draw(); focus('pi') } }
 const paged = (id = S.pg) => S.plugs.find((p) => p.id === id && p.on && p.pg)
-/** 左侧和标题里的单色图标：自己带了就用自己的 */
-const mark = (p, w) => p.ic ? h('svg', { width: w ?? 18, height: w ?? 18, viewBox: '0 0 18 18', 'aria-hidden': 'true' }, h('path', { d: p.ic })) : ic(p.pg ? 'page' : 'ext', w)
-/* 插件页里的彩色图标，看它做什么来挑：f 是实的，t 是淡的，l 是上面的细线 */
-const GL = {
-  before: { f: ['M9 1.9l5.6 2.1v4.3c0 3.5-2.3 6.2-5.6 7.7-3.3-1.5-5.6-4.2-5.6-7.7V4z'], l: ['M6.4 8.9l1.9 1.9 3.5-3.7'] },
-  minute: { f: ['M9 2a7 7 0 1 1 0 14A7 7 0 0 1 9 2z'], l: ['M9 5.4V9l2.4 1.6'] },
-  after: { t: ['M6.2 2h7.3A2.5 2.5 0 0 1 16 4.5v7.3a2.5 2.5 0 0 1-1.8 2.4V6.3a2.5 2.5 0 0 0-2.5-2.5H3.8A2.5 2.5 0 0 1 6.2 2z'], f: ['M4.3 5.1h6.4a2.3 2.3 0 0 1 2.3 2.3v6.3a2.3 2.3 0 0 1-2.3 2.3H4.3A2.3 2.3 0 0 1 2 13.7V7.4a2.3 2.3 0 0 1 2.3-2.3z'], l: ['M5 10.7l1.8 1.8 3.2-3.4'] },
-  page: { t: ['M4.5 2.5h9A2.5 2.5 0 0 1 16 5v1.3H2V5a2.5 2.5 0 0 1 2.5-2.5z'], f: ['M2 7.5h4.6v8H4.5A2.5 2.5 0 0 1 2 13zM7.8 7.5H16V13a2.5 2.5 0 0 1-2.5 2.5H7.8z'] },
-  ext: { t: ['M3.7 2h3A1.7 1.7 0 0 1 8.4 3.7v3a1.7 1.7 0 0 1-1.7 1.7h-3A1.7 1.7 0 0 1 2 6.7v-3A1.7 1.7 0 0 1 3.7 2zM11.3 9.6h3a1.7 1.7 0 0 1 1.7 1.7v3a1.7 1.7 0 0 1-1.7 1.7h-3a1.7 1.7 0 0 1-1.7-1.7v-3a1.7 1.7 0 0 1 1.7-1.7z'], f: ['M3.7 9.6h3a1.7 1.7 0 0 1 1.7 1.7v3A1.7 1.7 0 0 1 6.7 16h-3A1.7 1.7 0 0 1 2 14.3v-3a1.7 1.7 0 0 1 1.7-1.7zM12.8 1.3l3.5 3.5a.6.6 0 0 1 0 .8l-3.5 3.5a.6.6 0 0 1-.8 0L8.5 5.6a.6.6 0 0 1 0-.8L12 1.3a.6.6 0 0 1 .8 0z'] },
-}
-const glyph = (p, w = 18) => { const g = p.ic ? {} : GL[['before', 'minute', 'page', 'after'].find((k) => k === 'page' ? p.pg : p.hooks?.includes(k))] ?? GL.ext; return h('svg', { class: 'gl', width: w, height: w, viewBox: '0 0 18 18', 'aria-hidden': 'true' }, p.ic ? h('path', { d: p.ic, stroke: 'url(#gd)', 'stroke-width': 1.7 }) : [g.t?.map((d) => h('path', { d, fill: 'url(#gd)', stroke: 'none', opacity: .5 })), g.f.map((d) => h('path', { d, fill: 'url(#gd)', stroke: 'none' })), g.l?.map((d) => h('path', { d, class: 'gw' }))]) }
-/** 上面用的渐变色，整个界面放一份 */
-const tint = () => h('svg', { key: 'gd', class: 'gd0', width: 0, height: 0, 'aria-hidden': 'true' }, h('linearGradient', { id: 'gd', gradientUnits: 'userSpaceOnUse', x1: 3, y1: 2, x2: 14, y2: 16 }, h('stop', { offset: 0, class: 'g1' }), h('stop', { offset: 1, class: 'g2' })))
+/** 图标：自己带了就用自己的，没有就看它什么时候运行来挑 */
+const FACE = { before: 'guard', minute: 'time', page: 'page' }, mark = (p, w = 18) => p.ic ? h('svg', { width: w, height: w, viewBox: '0 0 18 18', 'aria-hidden': 'true' }, h('path', { d: p.ic })) : ic(FACE[Object.keys(FACE).find((k) => k === 'page' ? p.pg : p.hooks?.includes(k))] ?? 'ext', w)
 const size = (b) => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : `${(b / 1e6).toFixed(1)} MB`
 
-/** 它现在怎么样：t 是说明，x 是出错的原文，n 是标签，w 是 'bad' 或 'wait'，run 在忙，b 是接下来能点的 */
+/** 几月几号，今天和昨天的带上几点 */
+const when1 = (ms) => { const k = days(ms); return k === 0 ? T('今天 ') + hour(ms) : k === -1 ? `${T('昨天')} ${hour(ms)}` : date(ms) }
+/** 让谁来改：写它的那个，没有就是现在用的 */
+const fixer = (p) => { const a = S.chats.get(p.chat)?.to; return FREE.includes(a) ? a : FREE.includes(S.set.to) ? S.set.to : FREE[0] }
+/** 它现在怎么样：t 是标题下面那一句，k 是颜色（bad、wait），run 在忙，n 是列表里圆点的说明，x 是出错的原文，y 是原文下面的说明，b 是接下来能点的，pr 是主要的，no 是这时不能改也不能删 */
 function how(p) {
-  const c = S.chats.get(p.chat), z = c?.wait, see = [z ? T('前往确认') : T('查看进度'), () => open(c.id)], fix = (t) => c && [t, () => { post({ c: 'plug', do: 'fix', p: p.id }); open(c.id) }], used = p.on || p.live
-  if (c?.run) return z ? { t: T('编写已暂停，等待确认'), n: T('待确认'), w: 'wait', b: see } : { t: T`${WHO[c.a]} 正在${used ? T('修改，当前版本不受影响') : T('编写，完成后自动测试')}`, n: T('编写中'), run: 1, b: see }
-  if (p.st === 'try') return { t: T('正在测试'), n: T('测试中'), run: 1 }
-  if (p.bad) return { t: T('插件运行出错'), x: C(p.bad.x), n: T('异常'), w: 'bad', b: fix(T('修复')) }
-  if (p.up) return { t: T('新版本已通过测试'), n: T('可更新'), new: 1, b: [T('更新'), () => post({ c: 'plug', do: 'on', p: p.id })], pr: 1 }
-  if (p.st === 'bad') return { t: used ? T('新版本未通过测试，仍在使用当前版本') : T('插件未通过测试，暂时无法启用'), x: C(p.why), n: T('未通过测试'), w: 'bad', b: fix(T('继续修改')) }
-  if (z && p.st !== 'ok') return { t: T('编写已暂停，等待确认'), n: T('待确认'), w: 'wait', b: see }
-  if (p.st === 'cut') return { t: T('编写已中断'), n: T('未完成'), w: 'wait', b: c && [T('继续编写'), see[1]] }
-  if (p.st === 'make') return { t: T('正在准备'), n: T('编写中'), run: 1 }
-  return p.on ? {} : { n: used ? T('已停用') : T('未启用') }
+  const c = S.chats.get(p.chat), z = c?.wait && ['ask', 'pick'].includes(c.need) && c.need, go = () => open(c.id), a = WHO[fixer(p)], fix = (t) => [t, () => { post({ c: 'plug', do: 'fix', p: p.id }); if (c) go() }], used = p.on || p.live
+  if (z && (c.run || p.st !== 'ok')) return z === 'pick' ? { t: used ? T('修改已暂停，等待你选择') : T('编写已暂停，等待你选择'), n: T('待选择'), k: 'wait', b: [T('前往选择'), go], pr: 1, no: 1 } : { t: used ? T('修改已暂停，等待你批准') : T('编写已暂停，等待你批准'), n: T('待批准'), k: 'wait', b: [T('前往批准'), go], pr: 1, no: 1 }
+  if (c?.run) return { t: used ? T`${a} 正在修改，不影响当前版本` : T`${a} 正在编写，完成后会自动测试`, n: T('编写中'), run: 1, b: [T('查看进度'), go], no: 1, y: used ? '' : T('可以离开这个页面，完成后会通知你。') }
+  if (p.st === 'try') return { t: T('正在自动测试'), n: T('测试中'), run: 1, no: 1 }
+  if (p.st === 'make') return { t: T('正在准备'), n: T('编写中'), run: 1, no: 1 }
+  if (p.bad) return { t: T('运行出错'), n: T('运行出错'), k: 'bad', x: C(p.bad.x), y: T('插件会按时再次运行，恢复正常后，这条提示会自动消失。'), b: fix(T`让 ${a} 修复`), pr: 1, no: 'edit' }
+  if (p.up) return { t: T('新版本已通过测试'), n: T('有更新'), new: 1, b: [T('更新'), () => post({ c: 'plug', do: 'on', p: p.id })], pr: 1, no: 1 }
+  if (p.st === 'bad' && used) return { t: T('新版本未通过测试，仍在使用当前版本'), n: T('未通过测试'), k: 'bad', x: C(p.why), b: fix(T('继续修改')), no: 1 }
+  if (p.st === 'bad' && p.from && !c) return { t: T('未通过测试，无法安装'), n: T('未通过测试'), k: 'bad', x: C(p.why), b: [T('重试'), () => { S.take = p.from; post({ c: 'plug', do: 'take', k: p.from }); draw() }], no: 1 }
+  if (p.st === 'bad') return { t: T('未通过测试，无法启用'), n: T('未通过测试'), k: 'bad', x: C(p.why), y: p.gave ? T`${a} 已经改了 2 次，仍未通过。继续修改时，可以在对话中补充要求。` : '', b: fix(T('继续修改')), pr: 1, no: 'edit' }
+  if (p.st === 'cut') return { t: T('编写已中断'), n: T('编写已中断'), k: 'wait', b: c && [T('继续编写'), go], pr: 1, no: 'edit' }
+  if (!used) return { t: T('已通过测试，尚未启用'), n: T('等待启用'), new: 1, b: [T('启用'), () => post({ c: 'plug', do: 'on', p: p.id })], pr: 1 }
+  return { t: !p.on ? T('已停用') : p.from ? T('内置插件') : T('已启用') }
 }
+/** 列表里没装好的内置插件，还放在“可安装”里 */
+const unfit = (p) => p.from && !p.live && !p.on && !p.chat
+/** 右边显示哪一个。没点过就是第一个，窄窗口里先看列表。内置的装上以后换了编号，还是它 */
+const plugOn = () => { const ok = (k) => S.plugs.some((p) => p.id === k) || S.goods.some((g) => g.k === k); return ok(S.pl) ? S.pl : (S.pl && S.plugs.find((p) => p.from === S.pl)?.id) ?? (narrow() ? null : S.plugs.find((p) => !unfit(p))?.id ?? S.goods[0]?.k ?? S.plugs[0]?.id ?? null) }
+const seePlug = () => { const p = plugOn(); if (S.v === 'plugs' && S.kind === 'plug' && p !== S.kept0 && S.plugs.some((x) => x.id === p)) { S.kept0 = p; post({ c: 'plug', do: 'see', p }) } }
 function plugView() {
-  const all = [...S.plugs, ...S.goods], q = (S.pq ?? '').trim().toLowerCase(), hit = (l) => all.length < LOTS || !q ? l : l.filter((x) => `${x.t}\n${x.x ?? ''}`.toLowerCase().includes(q)), mine = hit(S.plugs), more = hit(S.goods), p = S.plugs.find((x) => x.id === S.pl), good = S.goods.find((x) => x.k === S.pl), thin = narrow()
-  const row = (x, id, cur, off, ...end) => h('button', { key: id, class: 'nv' + (cur ? ' on' : '') + (off ? ' of' : ''), 'aria-current': cur ? 'page' : undefined, onclick: () => plugs(id) }, h('i', { class: 'gi' }, glyph(x)), h('span', null, C(x.t)), end)
-  return h('div', { key: 'plugs', class: 'xp' }, thin && (p || good) ? null : h('nav', { key: 'xl', class: 'xl', 'aria-label': T('插件') }, kinds(),
-    all.length < LOTS ? null : h('label', { key: 'xs', class: 'xs' }, ic('find', 15), h('input', { id: 'xq', autocomplete: 'off', spellcheck: 'false', 'aria-label': T('搜索插件'), placeholder: T('搜索插件'), value: S.pq ?? '', oninput: (e) => { S.pq = e.target.value; draw() }, onkeydown: (e) => { if (e.key === 'Escape' && S.pq && !e.isComposing) { e.stopPropagation(); S.pq = ''; draw() } } })),
-    mine.length ? h('h2', { key: T('已添加') }, T('已添加')) : null, mine.map((x) => { const s = how(x); return row(x, x.id, x === p, !x.on, s.run ? h('i', { class: 'sp', role: 'img', 'aria-label': s.n }) : s.new ? h('i', { class: 'un', role: 'img', 'aria-label': s.n }) : s.w ? h('em', { class: s.w }, s.w === 'bad' ? T('异常') : s.n) : null) }),
-    more.length ? h('h2', { key: T('内置') }, T('内置')) : null, more.map((x) => row({ ...x, pg: 1 }, x.k, x === good, true, h('small', null, T('未安装')))), q && all.length >= LOTS && !mine.length && !more.length ? h('p', { key: T('无') }, T('没有匹配的插件')) : null),
-    p || good ? h('div', { key: 'xr' + (p?.id ?? good.k), class: 'xr' }, h('div', null, thin ? h('button', { class: 'bk1', onclick: () => { S.pl = null; draw() } }, ic('back', 16), T('返回插件列表')) : null, p ? detail(p) : offer(good))) : thin && all.length ? null : blank(all.length))
+  seePlug()
+  const all = [...S.plugs, ...S.goods], q = (S.pq ?? '').trim().toLowerCase(), hit = (l) => all.length < LOTS || !q ? l : l.filter((x) => `${C(x.t)}\n${C(x.x ?? '')}`.toLowerCase().includes(q)), mine = hit(S.plugs.filter((p) => !unfit(p))), more = [...hit(S.plugs.filter(unfit)), ...hit(S.goods)], on = plugOn(), p = S.plugs.find((x) => x.id === on), good = S.goods.find((x) => x.k === on), thin = narrow()
+  const row = (x) => { const id = x.id ?? x.k, s = x.id && how(x), t = C(x.t); return oneOf(id, id === on, x.id && (x.on || s.n) ? '' : 'of', () => plugs(id), tile(mark(x), 'g'), h('span', { title: t }, t), s?.run ? spin(s.n) : s?.n ? dot(s.n, s.k === 'bad' ? 'r' : '') : null) }
+  return [thin && on ? null : lists(T('插件'), [pgHead(T('插件'), '', {}, h('button', { type: 'button', class: 'ib', 'aria-label': T('添加插件'), title: T('添加插件'), onclick: () => plugs('+') }, ic('plus'))), kinds(), all.length < LOTS ? null : sift('xq', T('搜索插件'), S.pq, (v) => { S.pq = v })],
+    mine.length ? [h('h2', { key: 'h1' }, T('已添加')), mine.map(row)] : null, more.length ? [h('h2', { key: 'h2' }, T('可安装')), more.map(row)] : null, q && all.length >= LOTS && !mine.length && !more.length ? h('p', { key: 'none', class: 'nil' }, T('没有匹配的插件')) : null),
+    p || good ? sheet('pl:' + on, p ? detail(p) : offer(good)) : thin ? null : sheet('pl:', vacant(ic('ext', 22), T('还没有插件'), T('描述想要的功能，由 Agent 编写并自动测试。'), btn(T('添加插件'), () => plugs('+'), 'pr')))]
 }
-/** 右边还没点开东西的时候 */
-const blank = (n) => h('div', { key: 'x0', class: 'x0' }, h('div', { class: 'xf', 'aria-hidden': 'true' }, ['minute', 'page', 'before'].map((k) => h('i', null, glyph({ hooks: [k], pg: k === 'page' }, 26)))), h('h2', null, n ? T('管理插件') : T('还没有插件')), h('p', null, n ? T('在左侧选择插件，查看状态和运行条件') : T('描述需要的功能，由 Agent 编写并测试')), n ? null : h('button', { class: 'bt pr i1', onclick: () => plugs('+') }, ic('plus', 15), T('添加插件')))
-const tag = (t, k = '') => h('b', { class: 'tg ' + k }, t), info = (...l) => h('section', { class: 'cd1' }, h('h3', null, T('插件信息')), h('dl', null, l.filter(Boolean).map(([t, ...x]) => h('div', null, h('dt', null, t), h('dd', null, x)))))
-const top1 = (p, ...t) => [h('div', { class: 'xi' }, glyph(p, 24)), h('div', { class: 'xh' }, h('h2', null, C(p.t)), t)]
+const fact = (t, x, ...b) => line(t, null, h('span', { class: 'sz', title: typeof x === 'string' ? x : undefined }, x), b), hooked = (l) => l?.length ? [l.map((k) => WHEN[k]).join(T('，或'))] : []
 /** 内置的，还没装 */
-const offer = (g) => [top1({ ...g, pg: 1 }, tag(T('未安装'))), g.x ? h('p', { class: 'xx' }, C(g.x)) : null, h('div', { class: 'bs' }, h('button', { class: 'bt pr', disabled: S.take === g.k, onclick: () => { S.take = g.k; post({ c: 'plug', do: 'take', k: g.k }); draw() } }, S.take === g.k ? T('正在安装') : T('安装插件'))), info([T('来源'), T('随 Moyyi 提供')], [T('数据'), T('仅保存在这台电脑上')])]
+const offer = (g) => { const busy = S.take === g.k; return [pgHead(C(g.t), busy ? T('正在自动测试') : T('内置插件，未安装'), { i: mark(g, 22), g: 1, run: busy }, btn(T('安装'), () => { S.take = g.k; post({ c: 'plug', do: 'take', k: g.k }); draw() }, 'pr', { disabled: busy })), g.x ? h('p', { class: 'des' }, C(g.x)) : null, h('div', { class: 'gc' }, hooked(g.hooks).map((x) => fact(T('运行时机'), x)), fact(T('保存的数据'), T('仅在这台电脑上')))] }
 function detail(p) {
-  const s = how(p), c = S.chats.get(p.chat), k = S.held[p.id], can = p.on || p.live || p.st === 'ok', lk = (t, f) => h('button', { class: 'tb1', onclick: f }, t), fix = s.b && h('button', { class: 'bt' + (s.pr ? ' pr' : ''), onclick: s.b[1] }, s.b[0])
-  return [top1(p, s.n ? tag(s.n, s.w ?? (s.new ? 'new' : '')) : null), p.x ? h('p', { class: 'xx' }, C(p.x)) : null,
-    s.t ? h('section', { class: 'xn ' + (s.w ?? ''), role: s.w ? 'alert' : 'status' }, s.run ? h('i', { class: 'sp' }) : s.w ? ic('warn', 17) : ic('info', 17), h('p', null, s.t, s.x ? h('small', null, s.x) : null), fix) : null,
-    h('div', { class: 'bs' }, h('button', { class: 'bt' + (p.on || s.pr ? '' : ' pr'), disabled: !can, onclick: () => post({ c: 'plug', do: p.on ? 'off' : 'on', p: p.id }) }, p.on ? T('停用插件') : T('启用插件')), h('button', { class: 'bt', onclick: () => c ? open(c.id) : post({ c: 'plug', do: 'edit', p: p.id }) }, T('修改')), h('button', { class: 'bt dg2', disabled: !!c?.run, title: c?.run ? T('编写中，请先停止') : undefined, onclick: () => { S.dlg = { k: 'del', p: p.id }; draw(); focus('no') } }, T('删除'))),
-    info(p.hooks && [T('运行条件'), p.hooks.map((x) => h('span', null, WHEN[x]))], p.hooks && [T('网络访问'), p.net ? T('允许') : T('不允许')], p.pg && p.on && [T('页面'), lk(C(p.pg), () => page(p.id))],
-      k && [T('数据'), k.n ? T`${k.n} 个文件，${size(k.b)}` : k.s ? T('仅有插件状态') : T('无'), k.n || k.s ? lk(T('在访达中显示'), () => post({ c: 'show', path: k.dir })) : null], c && [T('编写者'), T`${WHO[c.to]}，${date(p.at)}`, lk(T('查看对话'), () => open(c.id))])]
+  const s = how(p), c = S.chats.get(p.chat), k = S.held[p.id], used = p.on || p.live, first = p.hooks && (used || p.st === 'ok'), ask = p.ask && p.ask !== p.t ? p.ask : ''
+  return [pgHead(C(p.t), s.t, { i: mark(p, 22), g: 1, k: s.k, run: s.run },
+    s.no ? null : btn(T('修改'), () => c ? open(c.id) : post({ c: 'plug', do: 'edit', p: p.id })), s.no === 1 ? null : btn(T('删除'), () => { S.dlg = { k: 'del', p: p.id }; draw(); focus('no') }), s.b ? btn(s.b[0], s.b[1], s.pr ? 'pr' : '', { disabled: !!p.from && S.take === p.from }) : null, used ? flip(T`启用 ${C(p.t)}`, p.on, (v) => post({ c: 'plug', do: v ? 'on' : 'off', p: p.id })) : null),
+    p.x || ask ? h('p', { class: 'des' }, p.x ? C(p.x) : ask) : null, s.x ? [h('h2', null, T('原因')), h('div', { class: 'why0' }, s.x)] : null, s.y ? h('p', { class: 'fo0' }, s.y) : null,
+    first ? h('div', { class: 'gc' }, hooked(p.hooks).map((x) => fact(T('运行时机'), x)), fact(T('网络访问'), p.net ? T('允许') : T('不允许')), k ? fact(T('保存的数据'), k.n ? T`${k.n} 个文件，${size(k.b)}` : k.s ? T('仅有插件状态') : T('无'), k.n || k.s ? icb('folder', T('在访达中显示'), () => post({ c: 'show', path: k.dir })) : null) : null, c ? fact(T('编写者'), T`${WHO[fixer(p)]}，${when1(p.at)}`, icb('chat', T('查看对话'), () => open(c.id))) : null) : null]
 }
+/** 确认一下再做的小窗 */
+const askBox = (box, t, x, yes, f, shut) => box(t, () => { shut(); f() }, h('p', null, x), h('div', { class: 'bs b2' }, h('button', { type: 'button', id: 'no', class: 'bt', onclick: shut }, T('取消')), h('button', { class: 'bt dg3' }, yes)))
 /** 盖在上面的小窗：添加，或者确认删除 */
 function dialog() {
   const d = S.dlg, p = S.plugs.find((x) => x.id === d.p), shut = () => { S.dlg = null; draw() }; if (d.k === 'del' && !p) return null
-  const box = (t, f, ...x) => h('div', { key: 'dl', class: 'fd', onpointerdown: (e) => { if (e.target === e.currentTarget) shut() } }, h('form', { class: 'fb ed xd', role: 'dialog', 'aria-modal': 'true', 'aria-label': t, onsubmit: (e) => { e.preventDefault(); f() } }, h('div', { class: 'xt' }, h('h2', null, t), h('button', { type: 'button', class: 'ib', 'aria-label': T('关闭'), onclick: shut }, ic('x'))), x))
-  if (d.k === 'wadd') return wireAdd(box, d); if (d.k === 'wire') return wireInfo(box, d, shut)
-  if (d.k === 'del') return box(T`删除“${C(p.t)}”？`, () => { shut(); S.pl = null; post({ c: 'plug', do: 'del', p: p.id }) }, h('p', null, T`插件和它保存的数据会移到废纸篓${S.chats.has(p.chat) ? T('，编写它的对话也会删除') : ''}。`), h('div', { class: 'bs' }, h('button', { type: 'button', id: 'no', class: 'bt', onclick: shut }, T('取消')), h('button', { class: 'bt dg3' }, T('删除'))))
-  const by = S.by ?? (spare(S.set.to) && !ready(S.set.to) ? spare(S.set.to) : S.set.to), t = (S.want ?? '').trim()
-  return box(T('添加插件'), () => { const t = (S.want ?? '').trim(); if (!t) return focus('pi'); S.want = ''; S.dlg = null; post({ c: 'plug', do: 'make', t, to: by }); draw() }, h('p', null, T('描述需要的功能，Agent 会编写插件并自动测试，由你决定是否启用。')),
-    h('label', { class: 'vh', for: 'pi' }, T('需要的功能')), h('textarea', { id: 'pi', rows: 2, maxlength: 400, value: S.want ?? '', placeholder: T('例如：推送代码之前先向我确认'), oninput: (e) => { S.want = e.target.value; draw() }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!e.isComposing && e.keyCode !== 229) e.target.form.requestSubmit() } } }),
-    h('div', { class: 'xe' }, EX.map(([x, k]) => h('button', { type: 'button', onclick: () => { S.want = x; draw(); focus('pi') } }, glyph({ hooks: [k], pg: k === 'page' }, 16), h('span', null, x)))),
-    h('div', { class: 'xb' }, h('span', null, T('编写者')), h('div', { class: 'sg', role: 'group', 'aria-label': T('编写者') }, FREE.map((a) => h('button', { type: 'button', class: 'mc' + (a === by ? ' on' : ''), 'aria-pressed': String(a === by), disabled: !ready(a) && a !== by, onclick: () => { S.by = a; draw() } }, WHO[a])))),
-    h('p', { class: 'xk' }, ic('info', 16), h('span', null, T('插件独立运行，只能写入自己的文件夹，默认不能访问网络。'))), h('button', { class: 'bt pr', disabled: !t }, T('开始编写')))
+  const box = (t, f, ...x) => h('div', { key: 'dl', class: 'fd', onpointerdown: (e) => { if (e.target === e.currentTarget) shut() } }, h('form', { class: 'fb ed xd', role: 'dialog', 'aria-modal': 'true', 'aria-label': t, onsubmit: (e) => { e.preventDefault(); f() } }, h('div', { class: 'xt' }, h('h2', null, t), h('button', { type: 'button', class: 'ib', 'aria-label': T('关闭'), title: T('关闭'), onclick: shut }, ic('x'))), x))
+  if (d.k === 'wadd') return wireAdd(box, d); if (d.k === 'wire') return wireInfo(box, d, shut); if (d.k === 'svc') return svcDlg(box, d); if (d.k === 'svdel') return svcDel(box, d, shut)
+  if (d.k === 'del') return askBox(box, T`删除“${C(p.t)}”？`, S.chats.has(p.chat) ? T('插件和它保存的数据会移到废纸篓，编写它的对话会一起删除。') : T('插件和它保存的数据会移到废纸篓。'), T('删除'), () => { S.pl = null; post({ c: 'plug', do: 'del', p: p.id }) }, shut)
+  const none = !FREE.some(ready), by = S.by ?? (!ready(S.set.to) ? FREE.find(ready) : S.set.to) ?? FREE[0], t = (S.want ?? '').trim()
+  return box(T('添加插件'), () => { if (none) return settings('model'); const t = (S.want ?? '').trim(); if (!t) return focus('pi'); S.want = ''; S.dlg = null; post({ c: 'plug', do: 'make', t, to: by }); draw() },
+    h('div', { class: 'ef' }, h('label', { for: 'pi' }, h('span', null, T('想要的功能'))), h('textarea', { id: 'pi', rows: 2, maxlength: 400, value: S.want ?? '', placeholder: T('描述插件要做什么，可以参考下面的例子'), oninput: (e) => { S.want = e.target.value; draw() }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!e.isComposing && e.keyCode !== 229) e.target.form.requestSubmit() } } })),
+    t ? null : h('div', { class: 'xe' }, EX.map(([x, k]) => h('button', { type: 'button', onclick: () => { S.want = x; draw(); focus('pi') } }, mark({ hooks: [k], pg: k === 'page' }, 16), h('span', null, x)))),
+    whoPick(T('由谁编写'), (a) => !none && a === by, (a) => !ready(a), (a) => { S.by = a; draw() }), none ? h('p', { class: 'ero', role: 'alert' }, T('Claude Code 和 Codex 都未登录，登录后才能编写插件。')) : h('p', { class: 'xk' }, ic('info', 16), h('span', null, T('写好后会自动测试，由你决定是否启用。插件只能修改自己文件夹里的内容，默认不能访问网络。'))),
+    h('button', { class: 'bt pr bz', disabled: !none && !t }, none ? T('前往登录') : T('开始编写')))
 }
 
 /* 插件自己带的那一页。它在 frame.html 里面显示，碰不到这边，只能用消息说话 */
@@ -78,7 +76,7 @@ const inner = () => { try { return document.querySelector('.fm')?.contentWindow[
 const tell = (m) => inner()?.postMessage(m, '*')
 /** 打开它那一页。row 是左侧它自己放的那几行里的哪一行，没有就是点的入口 */
 function page(id, row = null) { const same = S.v === 'page' && S.pg === id; S.v = 'page'; S.pg = id; S.row = row; if (same) tell({ open: row }); else { S.oops = null; ASK.clear() } leave() }
-const pageView = (p) => h('div', { key: `page:${p.id}:${p.v}`, class: 'pgv' }, S.oops ? h('div', { key: 'oops', class: 'oo', role: 'alert' }, h('p', null, T`页面出错：${C(S.oops)}`), h('button', { class: 'bt', onclick: () => { post({ c: 'plug', do: 'fix', p: p.id, why: `它自己的那一页（page.html）出错了：${S.oops}` }); if (S.chats.has(p.chat)) open(p.chat) } }, T('修复')), h('button', { class: 'ib', 'aria-label': T('忽略'), onclick: () => { S.oops = null; draw() } }, ic('x', 16))) : null,
+const pageView = (p) => h('div', { key: `page:${p.id}:${p.v}`, class: 'pgv' }, S.oops ? h('div', { key: 'oops', class: 'bnr', role: 'alert' }, ic('warn'), h('div', null, T('这个页面出错了，部分内容可能不显示'), h('small', { title: S.oops }, C(S.oops))), btn(T`让 ${WHO[fixer(p)]} 修复`, () => { post({ c: 'plug', do: 'fix', p: p.id, why: `它自己的那一页（page.html）出错了：${S.oops}` }); if (S.chats.has(p.chat)) open(p.chat) }), h('button', { class: 'ib', 'aria-label': T('关闭提示'), title: T('关闭提示'), onclick: () => { S.oops = null; draw() } }, ic('x', 16))) : null,
   h('iframe', { key: 'fm', class: 'fm', title: p.pg, sandbox: 'allow-scripts allow-forms', src: 'frame.html' }))
 /** 后台给这一页的：页面本身、要的东西、插件刚动过 */
 function heard(m) {

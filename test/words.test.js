@@ -34,7 +34,7 @@ test('内置插件的页面也一样', () => {
 test('换语言马上生效；中文时原样，人写的话不动', () => {
   assert.equal(T('发送'), '发送'); assert.equal(C('Codex 未登录'), 'Codex 未登录'); assert.equal(speak('en'), true); assert.equal(speak('en'), false)
   try {
-    assert.equal(T('发送'), 'Send'); assert.equal(T`${1} 个文件`, '1 file'); assert.equal(T`${2} 个文件`, '2 files'); assert.equal(T`已撤销“${'首屏'}”中 ${3} 个文件的改动`, 'Undid changes to 3 files in “首屏”'); assert.equal(T`${5} 小时##额度`, '5 hours'); assert.equal(T`${5} 小时`, '5h')
+    assert.equal(T('发送'), 'Send'); assert.equal(T`${1} 个文件`, '1 file'); assert.equal(T`${2} 个文件`, '2 files'); assert.equal(T`已撤销“${'首屏'}”中 ${3} 个文件的改动`, 'Undid changes to 3 files in “首屏”'); assert.equal(T`${5} 小时##额度`, '5 hours'); assert.equal(T`${5} 小时前`, '5h ago')
     assert.equal(C('无法添加到 Codex：请输入完整的网址'), 'Can’t add it to Codex: Enter a complete URL'); assert.equal(C('已完成，修改 1 个文件'), 'Done, 1 file changed'); assert.equal(C('无法启动 Codex'), 'Can’t start Codex'); assert.equal(C('修好了，你看看'), '修好了，你看看'); assert.equal(C(undefined), undefined); assert.equal(C('读取：一段用户写的话'), '读取：一段用户写的话')
   } finally { speak('zh') }
   assert.equal(T`${5} 小时##额度`, '5 小时'); assert.equal(Lang.on, 'zh')

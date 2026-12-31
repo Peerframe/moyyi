@@ -33,7 +33,7 @@ const modShown = (a) => { const l = modRows(a) ?? [], k = S.set.show?.[a] ?? [],
 const modList = (a, c) => { const on = modShown(a), v = [...on.map((x) => x.v), modNow(a, c)?.v]; return modRows(a).filter((x) => v.includes(x.v)) }
 /** 现在用的是哪个、几档。没选过的，用过才知道是哪个 */
 function modSaid(a, c) {
-  if (PAID.includes(a)) return { t: WHO[a], e: '' }
+  if (PAID.includes(a)) { const { v, x } = svcNow(c); return { t: x?.t?.replace(/^[^:]{1,30}: /, '') || x?.v?.split('/').pop() || v?.n || WHO[a], e: '' } }
   const { m, e } = modOf(a, c), x = modNow(a, c), lv = x?.e ?? [], k = !x ? e : lv.includes(e) ? e : lv.includes(x.d) ? x.d : ''
   return { t: (!m && nice(S.model.get(c?.id)?.[a])) || (x ? x.none ? '' : x.t : nice(m) || m) || WHO[a], e: k ? effortName(k) : '' }
 }
@@ -62,40 +62,55 @@ const least = (a) => { const l = left(a); return l?.find((x) => x.p === Math.min
 /** 图标后面写什么：额度，或者为什么不能用 */
 function spentOf(a) { const out = S.agents[a]?.out > Date.now() / 1000, q = !out && least(a), s = state(a); return q ? { p: q.p, t: `${q.p}%`, x: T`剩余 ${q.p}%，${clock(q.at)} 恢复` } : { t: s === T('会员') ? '' : s, x: s } }
 
+/** 菜单左边的一格。会员的各占一格；按量计费的，认得的服务各占一格，认不得的合成一格 */
+const payTabs = () => { const l = payable(), odd = l.filter((s) => !s.host && !known(s.url)); return [...l.filter((s) => !odd.includes(s)).map((s) => ['s:' + s.id, [s]]), ...(odd.length ? [[odd.length > 1 ? 's:*' : 's:' + odd[0].id, odd]] : [])] }
+const tabOf = (a, c) => { const v = PAID.includes(a) && svcNow(c).v; return v ? payTabs().find(([, l]) => l.some((s) => s.id === v.id))?.[0] ?? '' : a }
+/** 图标：会员的用自己的，按量计费的用服务的 */
+const logoOf = (a, c, w = 16) => PAID.includes(a) ? svcLogo(svcNow(c).v, w) : logo(a, w)
+
 /** 输入框里的按钮：哪一家、哪个模型、几档，最右边是上下文用量。运行中只能看用量 */
 function whoMenu(c, list) {
-  const a = list[0], x = ctxOf(c, a), p = x && part1(x.n, x.max), run = !!c?.run, on = S.menu === 'who' && (!run || !!x), { t, e } = modSaid(a, c)
-  const say = [list.map((y) => WHO[y]).join(' → '), t !== WHO[a] && t, e && T`强度${e}`, x && T`上下文已用 ${p}%`, list.length > 1 && !run && T('按此顺序接力'), run && T('本轮结束后可更改')].filter(Boolean).join(T('，'))
-  return h('div', { class: 'pw mbw' }, h('button', { type: 'button', class: 'ob mbt', 'aria-haspopup': 'dialog', 'aria-expanded': String(on), 'aria-label': T`选择模型：${say}`, title: say, disabled: run && !x, onclick: () => { S.menu = on ? null : 'who'; S.see = run ? 'ctx' : a; if (!on && !run) askMods(able()); draw() } },
-    logo(a), h('span', { class: 'mbn' }, t), e ? h('small', null, e) : null, p >= 80 ? h('small', { class: 'lo' }, `${p}%`) : null, x ? dial(p) : h('i', { class: 'ch' }, ic('down', 14))),
+  const a = list[0], x = ctxOf(c, a), p = x && part1(x.n, x.max), run = !!c?.run, on = S.menu === 'who' && (!run || !!x), { t, e } = modSaid(a, c), n = whoIs(a, c)
+  const say = [list.map((y) => whoIs(y, c)).join(' → '), t !== n && t, e && T`强度${e}`, x && (x.max ? T`上下文已用 ${p}%` : T`上下文已用 ${kilo(x.n)}`), list.length > 1 && !run && T('按此顺序接力'), run && T('本轮结束后可更改')].filter(Boolean).join(T('，'))
+  const show = () => { S.menu = on ? null : 'who'; S.see = run ? 'ctx' : tabOf(a, c); if (!on && !run) askMods(FREE); draw(); if (!on) requestAnimationFrame(() => document.querySelectorAll('.mbp .fad [aria-selected=true],.mbp .fad [aria-checked=true]').forEach((y) => y.scrollIntoView({ block: 'nearest' }))) }
+  return h('div', { class: 'pw mbw' }, h('button', { type: 'button', class: 'ob mbt', 'aria-haspopup': 'dialog', 'aria-expanded': String(on), 'aria-label': T`选择模型：${say}`, title: say, disabled: run && !x, onclick: show },
+    logoOf(a, c), h('span', { class: 'mbn' }, t), e ? h('small', null, e) : null, p >= 80 ? h('small', { class: 'lo' }, `${p}%`) : null, x ? dial(p) : h('i', { class: 'ch' }, ic('down', 14))),
     S.menu === 'at' ? h('div', { key: 'at', class: 'po' }, names(list).map((y) => h('button', { type: 'button', class: 'mi', onclick: () => mention(y) }, logo(y), h('span', null, WHO[y]), h('small', null, state(y))))) : on ? whoPop(c, list, x) : null)
 }
-/** 左边一列分哪一家，最下面是上下文用量；右边是它的模型和强度。点图标只是看，点了模型才换过去 */
+/** 左边一列分从哪里来，最下面是上下文用量；右边是它的模型和强度。点图标只是看，点了模型才换过去。图标多了，这一列自己滚动 */
 function whoPop(c, list, x) {
-  const all = able(), run = !!c?.run, v = x && (run || S.see === 'ctx') ? 'ctx' : all.includes(S.see) ? S.see : list[0], p = x && part1(x.n, x.max), go = (k) => () => { S.see = k; draw() }
-  return h('div', { key: 'who', class: 'mbp', role: 'dialog', 'aria-label': T('选择模型') }, h('div', { class: 'mbl', role: 'tablist', 'aria-orientation': 'vertical' },
-    all.map((a) => { const q = spentOf(a), t = [WHO[a], q.x].filter(Boolean).join(T('，')); return h('button', { key: a, type: 'button', role: 'tab', class: q.p === undefined ? 'nq' : q.p < 20 ? 'lo' : '', 'aria-selected': String(v === a), 'aria-label': t, title: run ? T('本轮结束后可更改') : t, disabled: run, onclick: go(a) }, logo(a, 20), q.p === undefined ? null : h('u', null, h('i', { style: `width:${Math.min(100, q.p)}%` }))) }),
-    x ? h('button', { key: 'ctx', type: 'button', role: 'tab', class: 'nq cxb', 'aria-selected': String(v === 'ctx'), 'aria-label': T`上下文用量 ${p}%`, title: T`上下文用量 ${p}%`, onclick: go('ctx') }, dial(p, 18)) : null),
-    v === 'ctx' ? ctxSide(c, list[0], x, p) : whoSide(c, list, v))
+  const pay = payTabs(), run = !!c?.run, own = tabOf(list[0], c), all = [...FREE, ...pay.map(([k]) => k)], v = x && (run || S.see === 'ctx') ? 'ctx' : all.includes(S.see) ? S.see : all.includes(own) ? own : all[0], p = x && part1(x.n, x.max), go = (k) => () => { S.see = k; draw() }
+  const tab = (k, i, t, x, cls, more) => h('button', { key: k, type: 'button', role: 'tab', class: cls, 'aria-selected': String(v === k), 'aria-label': t, title: run ? T('本轮结束后可更改') : [t, x].filter(Boolean).join(T('，')), disabled: run, onclick: go(k) }, i, more)
+  const use = x && (x.max ? T`上下文用量 ${p}%` : T`上下文用量 ${kilo(x.n)}`)
+  return h('div', { key: 'who', class: 'mbp', role: 'dialog', 'aria-label': T('选择模型') }, h('div', { class: 'mbl' }, h('div', { key: 'tabs', class: 'fad' }, h('div', { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': T('模型来源') },
+    FREE.map((a) => { const q = spentOf(a); return tab(a, logo(a, 20), WHO[a], q.x, q.p === undefined ? 'nq' : q.p < 20 ? 'lo' : '', q.p === undefined ? null : h('u', null, h('i', { style: `width:${Math.min(100, q.p)}%` }))) }),
+    pay.map(([k, l]) => tab(k, svcLogo(l[0], 20), l.length > 1 ? T('其他服务') : l[0].n, T('按量计费'), 'nq')))),
+    x ? h('button', { key: 'ctx', type: 'button', class: 'nq cxb', 'aria-pressed': String(v === 'ctx'), 'aria-label': use, title: use, onclick: go('ctx') }, dial(p, 18)) : null),
+    v === 'ctx' ? ctxSide(c, list[0], x, p) : v.startsWith('s:') ? paySide(c, list, v, pay.find(([k]) => k === v)[1]) : whoSide(c, list, v))
+}
+const gearOf = (k) => h('button', { type: 'button', class: 'mbi', 'aria-label': T('管理模型'), title: T('管理模型'), onclick: () => settings('model', k) }, ic('gear', 16))
+/** 按量计费的这一格：服务的名字和它的模型。合在一起的几个服务，用名字分开 */
+function paySide(c, list, k, l) {
+  const at = list.indexOf('harness'), now = svcNow(c), many = l.length > 1, t = many ? T('其他服务') : l[0].n, use = (s, x) => () => { setMod('harness', c, { s: s.id, m: x.v }); if (at < 0) pin(['harness'], c) }, bad = !many && l[0].bad && BAD1[l[0].bad]
+  return h('div', { key: k, class: 'mbr l', role: 'tabpanel', 'aria-label': t }, h('div', { class: 'mbh' }, h('span', { title: t }, t), h('small', { class: bad ? 'lo' : '' }, bad ? bad[0] : T('按量计费')), h('i'), gearOf('s:' + (l.find((s) => s.id === now.v?.id) ?? l[0]).id)),
+    h('div', { key: 'l', class: 'fad' }, h('div', { role: 'radiogroup', 'aria-label': T('模型') }, l.map((s) => [many ? h('h4', { key: 'h' + s.id }, s.n) : null, svcShown(s).map((x) => modOne({ v: s.id + ' ' + x.v, t: x.t || x.v || T('默认') }, at >= 0 && now.v?.id === s.id && now.x?.v === x.v, use(s, x)))]))))
 }
 function whoSide(c, list, a) {
-  const i = list.indexOf(a), q = spentOf(a), g = S.agents[a], paid = PAID.includes(a), ok = ready(a), l = !paid && modRows(a), now = !paid && modNow(a, c), ef = !paid && ok && effort(a, c), use = (m) => () => { if (!paid) setMod(a, c, { m }); if (i < 0) pin([a], c) }
+  const i = list.indexOf(a), q = spentOf(a), g = S.agents[a], ok = ready(a), l = modRows(a), now = modNow(a, c), ef = ok && effort(a, c), use = (m) => () => { setMod(a, c, { m }); if (i < 0) pin([a], c) }, to = (t, k) => h('button', { type: 'button', class: 'bt', onclick: () => post({ c: k, a }) }, t)
   const say = (t, more) => h('p', { class: 'mbm' }, t, more), any = { v: '', t: T('默认') }
   return h('div', { key: a, class: 'mbr', role: 'tabpanel', 'aria-label': WHO[a] }, h('div', { class: 'mbh' }, h('span', null, WHO[a]), ok && q.t ? h('small', { class: q.p < 20 ? 'lo' : '', title: q.x }, q.t) : null, h('i'),
-    ok && (i < 0 || list.length > 1) ? h('button', { type: 'button', class: 'mbi' + (i < 0 ? '' : ' on'), 'aria-label': i < 0 ? T`${WHO[a]}，加入接力` : T`${WHO[a]}，第 ${i + 1} 个，移出接力`, title: i < 0 ? T('加入接力') : T('移出接力'), onclick: () => pin(i < 0 ? [...list, a] : list.filter((y) => y !== a), c) }, ic(i < 0 ? 'plus' : 'check', 16)) : null,
-    h('button', { type: 'button', class: 'mbi', 'aria-label': T('管理模型'), title: T('管理模型'), onclick: () => { S.mlist = paid ? null : a; settings('agent') } }, ic('gear', 16))),
-  !g ? say([h('i', { class: 'sp' }), T('正在检测')]) : !g.found ? say(T('未安装，安装后请重新打开 Moyyi')) : paid ? h('div', { role: 'radiogroup', 'aria-label': T('模型') }, modOne({ v: '', t: g.model ?? WHO[a] }, i >= 0, use()))
-    : !ok ? say(g.login === false ? T('未登录') : T('当前为按量计费的密钥，不可用'), h('button', { type: 'button', class: 'bt', onclick: () => post({ c: 'login', a }) }, T('登录')))
-      : h('div', { role: 'radiogroup', class: 'mbx', 'aria-label': T('模型') }, l ? modList(a, c).map((x) => modOne(x, i >= 0 && x.v === now.v, use(x.def ? '' : x.v))) : [modOne(any, i >= 0, use('')), modWait(a)]),
+    ok && (i < 0 || list.length > 1) ? h('button', { type: 'button', class: 'mbi' + (i < 0 ? '' : ' on'), 'aria-label': i < 0 ? T`${WHO[a]}，加入接力` : T`${WHO[a]}，第 ${i + 1} 个，移出接力`, title: i < 0 ? T('加入接力') : T('移出接力'), onclick: () => pin(i < 0 ? [...list, a] : list.filter((y) => y !== a), c) }, ic(i < 0 ? 'plus' : 'check', 16)) : null, gearOf(a)),
+  !g ? say([h('i', { class: 'sp' }), T('正在检测')]) : !g.found ? say(T('未安装'), to(T('安装'), 'install'))
+    : !ok ? say(g.login === false ? T('未登录') : T('当前为按量计费的密钥，不可用'), to(T('登录'), 'login'))
+      : h('div', { key: 'l', class: 'fad' }, h('div', { role: 'radiogroup', 'aria-label': T('模型') }, l ? modList(a, c).map((x) => modOne(x, i >= 0 && x.v === now.v, use(x.def ? '' : x.v))) : [modOne(any, i >= 0, use('')), modWait(a)])),
   ef ? h('div', { class: 'mbe' }, h('div', null, h('span', null, T('强度')), ef.name), ef.bar) : null)
 }
 
-/** 设置里的几行：默认模型、默认强度、菜单里显示哪些 */
+/** 模型页里的几行：默认模型、默认强度、菜单里显示哪些 */
 function modSet(a) {
   const l = modRows(a); if (!l) return line(T('默认模型'), T('用于新对话'), modWait(a))
-  const k = 'mod:' + a, on = S.menu === k, open = S.mlist === a, now = modNow(a), ef = effort(a), show = modShown(a).map((x) => x.v), pick = (x) => { const n = show.includes(x.v) ? show.filter((v) => v !== x.v) : [...show, x.v]; S.set.show = { ...S.set.show, [a]: n }; post({ c: 'set', show: { [a]: n } }); draw() }
-  return [line(T('默认模型'), T('用于新对话'), h('div', { class: 'pw ms0' }, h('button', { type: 'button', class: 'mbk', 'aria-haspopup': 'listbox', 'aria-expanded': String(on), 'aria-label': T`${WHO[a]} 的默认模型：${now.t}`, onclick: () => { S.menu = on ? null : k; draw() } }, now.t, ic('down', 14)), on ? h('div', { class: 'po', role: 'radiogroup', 'aria-label': T('默认模型') }, modList(a).map((x) => modOne(x, x.v === now.v, () => setMod(a, undefined, { m: x.def ? '' : x.v }), x.def && !x.none ? h('small', null, T('默认')) : null))) : null)),
+  const now = modNow(a), ef = effort(a), show = modShown(a).map((x) => x.v), pick = (v) => { const n = show.includes(v) ? show.filter((x) => x !== v) : [...show, v]; S.set.show = { ...S.set.show, [a]: n }; post({ c: 'set', show: { [a]: n } }); draw() }
+  return [line(T('默认模型'), T('用于新对话'), picker('mod:' + a, T`${WHO[a]} 的默认模型`, now.t, modList(a).map((x) => [x.v, x.t, x.def && !x.none ? T('默认') : '']), now.v, (v) => setMod(a, undefined, { m: l.find((x) => x.v === v)?.def ? '' : v }))),
     ef ? line(T('默认强度'), null, h('div', { class: 'mbz' }, ef.bar, ef.name)) : null,
-    line(T('菜单里的模型'), null, h('button', { type: 'button', class: 'mbk', 'aria-expanded': String(open), 'aria-label': T`${WHO[a]} 菜单里的模型，显示 ${show.length} 个，共 ${l.length} 个`, title: T`显示 ${show.length} 个，共 ${l.length} 个`, onclick: () => { S.mlist = open ? null : a; draw() } }, `${show.length} / ${l.length}`, ic('down', 14))),
-    open ? h('div', { id: 'ml', class: 'mbc', role: 'group', 'aria-label': T('菜单里的模型') }, l.map((x) => h('button', { key: x.v, type: 'button', role: 'checkbox', 'aria-checked': String(show.includes(x.v)), disabled: show.length === 1 && show[0] === x.v, onclick: () => pick(x) }, h('i', null, ic('check', 12)), h('span', null, x.t), x.def && !x.none ? h('small', null, T('默认')) : null))) : null]
+    line(T('菜单里的模型'), null, h('span', { class: 'sz' }, `${show.length} / ${l.length}`)), ticks(l, show, pick)]
 }

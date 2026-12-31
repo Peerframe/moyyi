@@ -13,25 +13,25 @@ const skillOn = (c = chat()) => { const n = S.skc[key()]; return n && !c?.run &&
 
 /* 插件页左上角的切换 */
 const kinds = () => seg(T('显示'), [['plug', T('插件')], ['skill', T('技能')]], S.kind, (k) => { S.kind = k; S.pq = S.skq = ''; if (k === 'skill') askSkills(); draw() })
-const agentDots = (l) => { const t = l.map((a) => WHO[a]).join(T('、')); return h('i', { class: 'ds', role: 'img', 'aria-label': t, title: t }, l.map((a) => h('i', { class: 'd d-' + a }))) }
+const agentPics = (l) => { const t = l.map((a) => WHO[a]).join(T('、')); return h('i', { class: 'who', role: 'img', 'aria-label': t, title: t }, l.map((a) => logo(a, 16))) }
+const skillAt = () => { const l = S.sk?.l ?? []; return l.find((x) => skillKey(x) === S.skl) ?? (narrow() ? undefined : l.find((x) => !x.ws) ?? l[0]) }
 function skillView() {
-  const all = S.sk?.l ?? [], q = (S.skq ?? '').trim().toLowerCase(), l = all.length < LOTS || !q ? all : all.filter((r) => `${r.n}\n${r.x}`.toLowerCase().includes(q)), r = all.find((x) => skillKey(x) === S.skl), thin = narrow(), lost = S.sk?.lost ?? []
-  const row = (x) => { const ok = usable(x), bad = FREE.some((a) => x.by[a]?.bad); return h('button', { key: skillKey(x), class: 'nv' + (x === r ? ' on' : '') + (ok.length || bad ? '' : ' of'), 'aria-current': x === r ? 'page' : undefined, onclick: () => { S.skl = skillKey(x); draw() } }, h('span', { title: x.n }, x.n), bad ? h('em', { class: 'bad' }, T('异常')) : ok.length ? agentDots(ok) : h('small', null, T('已停用'))) }
-  const part = (t, k) => k.length ? [h('h2', { key: 'h' + t }, t), k.map(row)] : null, find = (v) => { S.skq = v; draw() }
-  return h('div', { key: 'skills', class: 'xp' }, thin && r ? null : h('nav', { key: 'xl', class: 'xl', 'aria-label': T('技能') }, kinds(),
-    all.length < LOTS ? null : h('label', { key: 'xs', class: 'xs' }, ic('find', 15), h('input', { id: 'xq', autocomplete: 'off', spellcheck: 'false', 'aria-label': T('搜索技能'), placeholder: T('搜索技能'), value: S.skq ?? '', oninput: (e) => find(e.target.value), onkeydown: (e) => { if (e.key === 'Escape' && S.skq && !e.isComposing) { e.stopPropagation(); find('') } } })),
+  const all = S.sk?.l ?? [], q = (S.skq ?? '').trim().toLowerCase(), l = all.length < LOTS || !q ? all : all.filter((r) => `${r.n}\n${r.x}`.toLowerCase().includes(q)), r = skillAt(), thin = narrow(), lost = S.sk?.lost ?? [], helper = ready(S.set.to) ? S.set.to : FREE.find(ready), again = btn(T('重试'), () => { askSkills(); draw() }, '', { disabled: !!S.skb })
+  const row = (x) => { const ok = usable(x), bad = FREE.some((a) => x.by[a]?.bad); return oneOf(skillKey(x), x === r, 't' + (ok.length || bad ? '' : ' of'), () => { S.skl = skillKey(x); draw() }, h('span', { title: x.n }, x.n), bad ? dot(T('无法读取'), 'r') : ok.length ? agentPics(ok) : h('small', null, T('已停用'))) }
+  const part = (t, k) => k.length ? [h('h2', { key: 'h' + t }, t), k.map(row)] : null, none = S.sk && !all.length && vacant(ic('book', 22), lost.length ? T('无法读取技能') : T('还没有技能'), lost.length ? T`无法读取 ${lost.map((a) => WHO[a]).join(T('、'))} 的技能。` : [T('技能是写好的做法和要求，Agent 会在需要时使用。'), T('放在 ~/.claude/skills 或 ~/.codex/skills 中的技能会显示在这里。')], lost.length ? again : helper ? btn(T`让 ${WHO[helper]} 编写`, () => writeSkill(helper)) : null)
+  return [thin && r ? null : lists(T('技能'), [pgHead(T('插件')), kinds(), all.length < LOTS ? null : sift('xq', T('搜索技能'), S.skq, (v) => { S.skq = v })],
     part(T('所有工作区'), l.filter((x) => !x.ws)), [...new Set(l.map((x) => x.ws).filter(Boolean))].map((w) => part(T`仅“${nm(w)}”`, l.filter((x) => x.ws === w))),
-    !S.sk ? h('p', { key: 'wait', class: 'skw' }, h('i', { class: 'sp' }), T('正在读取')) : all.length ? l.length ? null : h('p', { key: 'none' }, T('没有匹配的技能')) : lost.length ? null : h('p', { key: 'none' }, T('还没有技能')),
-    lost.length ? h('p', { key: 'lost' }, T`无法读取 ${lost.map((a) => WHO[a]).join(T('、'))} 的技能。`, h('button', { class: 'tb1', disabled: !!S.skb, onclick: () => { askSkills(); draw() } }, T('重试'))) : null),
-  r ? h('div', { key: 'sr' + skillKey(r), class: 'xr' }, h('div', null, thin ? h('button', { class: 'bk1', onclick: () => { S.skl = null; draw() } }, ic('back', 16), T('返回技能列表')) : null, skillInfo(r))) : thin ? null : h('div', { key: 's0', class: 'x0' }, h('div', { class: 'xi' }, ic('book', 24)), h('h2', null, T('技能')), h('p', null, T('写好的做法和要求，Agent 会在需要时使用。在输入框中输入 / 也可以指定。'))))
+    !S.sk ? h('p', { key: 'wait', class: 'nil', role: 'status' }, h('i', { class: 'sp' }), T('正在读取')) : all.length && !l.length ? h('p', { key: 'none', class: 'nil' }, T('没有匹配的技能')) : null, all.length && lost.length ? h('p', { key: 'lost', class: 'nil' }, T`无法读取 ${lost.map((a) => WHO[a]).join(T('、'))} 的技能。`, h('button', { type: 'button', class: 'tb1', disabled: !!S.skb, onclick: () => { askSkills(); draw() } }, T('重试'))) : null, thin ? none : null),
+    r ? sheet('sk:' + skillKey(r), skillInfo(r)) : thin ? null : sheet('sk:', none || null)]
 }
+/** 还没有技能时，把要写的事放进输入框，内容和发不发由你 */
+function writeSkill(a) { fresh(); S.pin.new = [a]; S.draft.new = T('编写一个技能，用于：'); draw() }
 const folderOf = (p) => p.split('/').slice(0, -1).join('/'), shortOf = (r, p) => r.ws && p.startsWith(r.ws + '/') ? folderOf(p).slice(r.ws.length + 1) : tilde(folderOf(p))
 function skillInfo(r) {
-  const ok = usable(r), bad = FREE.filter((a) => r.by[a]?.bad), has = FREE.filter((a) => r.by[a]), helper = ready(S.set.to) ? S.set.to : FREE.find(ready), why = bad.map((a) => ok.length ? T`${WHO[a]} 无法读取：${C(r.by[a].bad)}` : T`无法读取：${C(r.by[a].bad)}`).join('\n')
-  const at = (a) => { const { path: p, off } = r.by[a]; return h('div', { class: 'pth' }, h('i', { class: 'd d-' + a }), h('span', null, WHO[a]), h('code', { title: p }, off ? T('已停用') : p ? shortOf(r, p) : ''), p ? h('button', { type: 'button', class: 'tb1', onclick: () => post({ c: 'show', path: p }) }, T('在访达中显示')) : null) }
-  return [h('div', { class: 'xi' }, ic('book', 24)), h('div', { class: 'xh' }, h('h2', null, r.n)), r.x ? h('p', { class: 'xx' }, r.x) : null, why ? h('p', { class: 'xx er' }, why) : null,
-    h('div', { class: 'bs' }, ok.length ? h('button', { class: 'bt pr', onclick: () => useSkill(r) }, T('在新对话中使用')) : null, bad.length && helper ? h('button', { class: 'bt', onclick: () => mendSkill(r, bad[0], helper) }, T`让 ${WHO[helper]} 修复`) : null),
-    h('section', { class: 'cd1' }, h('h3', null, T('技能信息')), h('dl', null, [[T('适用范围'), r.ws ? T`仅“${nm(r.ws)}”` : T('所有工作区')], [ok.length ? T('可用于') : T('位置'), has.map(at), r.two ? h('div', { class: 'nt1' }, T('两份内容不同，Agent 使用各自的那一份。')) : null]].map(([t, ...x]) => h('div', null, h('dt', null, t), h('dd', null, x)))))]
+  const ok = usable(r), bad = FREE.filter((a) => r.by[a]?.bad), has = FREE.filter((a) => r.by[a]), helper = ready(S.set.to) ? S.set.to : FREE.find(ready), why = bad.map((a) => ok.length ? T`${WHO[a]} 无法读取：${C(r.by[a].bad)}` : T`无法读取：${C(r.by[a].bad)}`).join(T('。'))
+  const at = (a) => { const { path: p, off } = r.by[a]; return h('div', { class: 'rw' }, logo(a, 18), h('div', null, WHO[a], h('small', { class: off ? '' : 'mo1', title: p }, off ? T('已停用') : p ? shortOf(r, p) : '')), p ? icb('folder', T('在访达中显示'), () => post({ c: 'show', path: p })) : null) }
+  return [pgHead(r.n, why || (r.ws ? T`仅用于“${nm(r.ws)}”` : T('适用于所有工作区')), { i: ic('book', 22), g: 1, k: why ? 'bad' : undefined }, bad.length && helper ? btn(T`让 ${WHO[helper]} 修复`, () => mendSkill(r, bad[0], helper)) : null, ok.length ? btn(T('在新对话中使用'), () => useSkill(r), 'pr') : null),
+    r.x ? h('p', { class: 'des' }, r.x) : null, h('h2', null, ok.length ? T('可用于') : T('位置')), h('div', { class: 'gc' }, has.map(at)), r.two ? h('p', { class: 'fo0' }, T('两份内容不同，Claude Code 和 Codex 各用自己的那一份。')) : null]
 }
 /** 开一个新对话，技能已经选好。现在选的 Agent 没有它，就换成有的那个 */
 function useSkill(r) { const l = usable(r); fresh(r.ws); if (!l.includes(crew()[0])) S.pin.new = [l.find(ready) ?? l[0]]; S.skc.new = r.n; draw() }

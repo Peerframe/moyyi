@@ -15,7 +15,7 @@ function treePick() {
 
 /** 做完以后：合并、冲突、PR。都不用时返回空，照平常的显示 */
 function treeDock(c, z) {
-  const t = c.tree, p = t.pr?.st === 'OPEN' && t.pr, end = z.k === 'end' && !z.ok, who = WHO[items(c).findLast((x) => x.k === 'ag')?.a ?? 'claude'], act = (d) => () => post({ c: 'tree', do: d, id: c.id }), bt = (x, f, pr) => h('button', { class: 'bt' + (pr ? ' pr' : ''), onclick: f }, x)
+  const t = c.tree, p = t.pr?.st === 'OPEN' && t.pr, end = z.k === 'end' && !z.ok, who = by(items(c).findLast((x) => x.k === 'ag') ?? {}), act = (d) => () => post({ c: 'tree', do: d, id: c.id }), bt = (x, f, pr) => h('button', { class: 'bt' + (pr ? ' pr' : ''), onclick: f }, x)
   const row = (icon, b, g, ...bs) => h('div', { class: 'dr' }, icon, h('b', null, b), h('span', { class: 'g', title: g }, g), bs.some(Boolean) ? h('div', { class: 'bs' }, bs) : null), li = (k, icon, b, x, f) => h('li', { key: k }, icon, f ? h('button', { onclick: f, title: T('在 GitHub 中打开') }, b) : h('b', null, b), h('span', { title: x }, x)), warn = h('i', { class: 'wt1' }, ic('warn', 17)), done = h('i', { class: 'ck' }, ic('check', 11))
   const merge = T`合并到 ${t.from.length > 16 ? t.from.slice(0, 15) + '…' : t.from}`, no = end ? h('button', { class: 'bt', 'aria-expanded': String(S.no === z.id), onclick: () => wrong(z) }, T('需要修改')) : null
   if (t.do) return dockBox('', row(h('i', { class: 'sp' }), C(t.do), ''))
