@@ -156,6 +156,6 @@ export class Plugs {
 /** 看看带来了哪些。名字、说明、图标都从它自己的文件里读，不另外写一份 */
 function stock(dir) {
   const m = new Map(); if (!dir || !existsSync(dir)) return m
-  for (const k of readdirSync(dir).sort()) { const get = (f) => { try { return readFileSync(join(dir, k, f), 'utf8') } catch {} }, a = get('index.mjs'), b = get('page.html'), val = (n) => new RegExp(`^export const ${n} = '([^'\\n]*)'`, 'm').exec(a)?.[1]; if (a) m.set(k, { a, b, t: b && named(b) || k, x: val('about'), ic: val('icon'), sum: hash(b === undefined ? a : a + '\0' + b) }) } return m
+  for (const k of readdirSync(dir).sort()) { const get = (f) => { try { return readFileSync(join(dir, k, f), 'utf8') } catch {} }, a = get('index.mjs'), b = get('page.html'), val = (n) => new RegExp(`^export const ${n} = '([^'\\n]*)'`, 'm').exec(a)?.[1]; if (a) m.set(k, { a, b, t: b && named(b) || val('name') || k, x: val('about'), ic: val('icon'), sum: hash(b === undefined ? a : a + '\0' + b) }) } return m
 }
 const hash = (x) => createHash('sha1').update(x).digest('hex').slice(0, 12)
