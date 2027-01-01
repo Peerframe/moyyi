@@ -38,6 +38,12 @@ test.describe('自动化任务', { concurrency: 4 }, () => {
     const x = await add(app, ws, '看一眼'); await go(app, x, 'run'); await until(() => x.runs[0].st !== 'run'); assert.equal(x.runs[0].st, 'none'); assert.ok(x.runs[0].say); const said = x.runs[0].say
     await go(app, x, 'run'); await until(() => x.runs.length === 2 && x.runs[0].st !== 'run'); assert.ok(model.seen.at(-1).said.includes(`结果：${said}`))
   })
+  it('上一次的改动被撤销了，下一次知道是你撤销的；恢复了的不说', async ({ app, ws, until, model }) => {
+    const x = await add(app, ws, '修好首屏空白'), css = join(ws, 'hero.css'), run = async (n) => { await go(app, x, 'run'); await until(() => x.runs.length === n && x.runs[0].st !== 'run'); return model.seen.findLast((m) => /<automation>/.test(m.said)).said }
+    assert.doesNotMatch(await run(1), /撤销/); await go(app, x, 'undo'); assert.ok(!existsSync(css))
+    assert.match(await run(2), /结果：首屏空白修好了。\n那次的改动后来被用户在 Moyyi 里撤销了/); assert.ok(existsSync(css), '照样按任务内容做')
+    await go(app, x, 'undo'); await go(app, x, 'redo'); assert.ok(existsSync(css)); assert.doesNotMatch(await run(3), /撤销/)
+  })
   it('要批准的停下来等你，认的是看到的那一步', async ({ app, ws, until }) => {
     const x = await add(app, ws, '删掉 old'); await go(app, x, 'run'); await until(() => now(app, x).st === 'ask'); const r = now(app, x); assert.equal(r.code, 'rm -rf ./old'); assert.ok(app.brief(app.chats.get(r.c)).wait); assert.ok(r.risk)
     await go(app, x, 'yes', { ask: '别的' }); assert.equal(now(app, x).st, 'ask'); await go(app, x, 'no', { ask: r.ask }); await until(() => x.runs[0].st !== 'run'); assert.ok(existsSync(join(ws, 'old')))

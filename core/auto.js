@@ -52,7 +52,7 @@ export class Autos {
   /* 运行 */
   start(x) {
     if (this.on(x)) return; const A = this.app, c = { id: randomUUID(), ws: x.ws, t: x.t, at: Date.now(), items: [], who: {}, mod: structuredClone(x.mod), perm: x.perm, to: x.a, auto: x.id, hops: 0 }, r = { id: c.id.slice(0, 8), c: c.id, at: Date.now(), st: 'run' }
-    const was = x.runs.find((y) => y.st === 'ok' || y.st === 'none'); if (was) c.was = { at: was.at, x: was.say }
+    const was = x.runs.find((y) => y.st === 'ok' || y.st === 'none'); if (was) c.was = { at: was.at, x: was.say, ...(this.run(was).off && { off: 1 }) } // 你撤销过的要说明，不然它以为有别的程序在改文件
     A.chats.set(c.id, c); const me = A.add(c, { k: 'me', x: x.x }); c.job = r.job = me.id; x.runs.unshift(r); x.nu = 0
     for (const y of x.runs.splice(KEEP)) { const k = this.chat(y); if (k?.auto) A.del(k) } this.save(); A.go(c, x.a)
   }
