@@ -25,7 +25,7 @@ function autosGot(l, made) {
   if (made && S.v === 'auto' && S.au === '+') S.au = made; else if (made) { const y = l.find((x) => x.id === made); toast1(T`已新建，${atOf(y.next)} 运行`, T('查看'), () => autos(made)) } if (S.v === 'auto') seen2(autoOn())
 }
 /** 对话里做过一次，让它按时再做 */
-function autoFrom(c, x) { S.ad = ask0({ x, ws: S.set.ws.includes(c.ws) ? c.ws : S.set.ws[0], a: FREE.includes(c.a) ? c.a : FREE[0], w: { k: 'day', d: ALL7, h: '09:00' }, hand: 1 }); autos('+'); S.menu = 'at:new'; draw() }
+function autoFrom(c, x) { const a = FREE.includes(c.a) ? c.a : FREE[0]; S.ad = ask0({ x: bare1(x, a), ws: S.set.ws.includes(c.ws) ? c.ws : S.set.ws[0], a, w: { k: 'day', d: ALL7, h: '09:00' }, hand: 1 }); autos('+'); S.menu = 'at:new'; draw() }
 /** 侧边栏那一行右边的标记 */
 const autoSign = () => { const l = S.autos ?? []; return l.some(needy) ? dot(T('待批准')) : l.some(fell) ? dot(T('运行失败'), 'r') : l.some(busy1) ? spin(T('运行中')) : l.some((x) => x.nu) ? dot(T('有新结果'), 'g') : null }
 
@@ -139,7 +139,10 @@ function fileOne(x, r, f) { const k = 'f' + r.id + f.p, op = S.ex[k] && !r.lost,
 /** 话里写了每天、每周这样的时间，给一个开关：打开后发送，就新建成自动化任务；不开就是普通的一次对话 */
 const every = (q) => { const re = /每|工作日|every|daily|weekly|monthly|hourly|weekday/i, p = re.test(q) ? readWhen(q) : null; return p && re.test(p.l.map(([a, b]) => q.slice(a, b)).join('')) ? p : null }
 const repChip = (q) => { const p = every(q); if (!p) { S.rep = false; return null } return h('button', { key: 'rep', type: 'button', class: 'ob rep' + (S.rep ? ' on' : ''), 'data-in': '1', 'aria-pressed': String(!!S.rep), title: S.rep ? T('发送后新建为自动化任务') : T('点一下，按这个时间定期运行'), onclick: () => { S.rep = !S.rep; draw(); focus() } }, ic(S.rep ? 'check' : 'time', 16), T`${whenOf(p.w)} 运行`) }
-function repSend(q) { const p = every(q), x = taskOf(q, p.l) || q, a = crew(null)[0]; post({ c: 'auto', do: 'new', x: { x, t: titleOf(x), w: p.w, ws: S.ws, a: FREE.includes(a) ? a : FREE[0], mod: {}, perm: (S.perm ?? S.set.perm) === 'view' ? 'view' : 'work' } }); S.rep = false; S.draft[key()] = ''; focus(); draw() }
+/** 开头点的名已经选成了 Agent，不留在任务内容里。点的是别人就不动 */
+const bare1 = (x, a) => { const m = /^@(claude(?:\s*code)?|codex)(?![\w-])[\s，,、：:]*/i.exec(x); return m && m[1].toLowerCase().startsWith(a) && x.slice(m[0].length) || x }
+/** 在这里选的模型、强度和权限都带过去；自动化任务不能用完全权限 */
+function repSend(q) { const p = every(q), w = crew(null)[0], a = FREE.includes(w) ? w : FREE[0], x = bare1(taskOf(q, p.l), a) || q, o = S.set.mod?.[a], pm = S.perm ?? S.set.perm; post({ c: 'auto', do: 'new', x: { x, t: titleOf(x), w: p.w, ws: S.ws, a, mod: o ? { [a]: { ...o } } : {}, perm: pm === 'free' ? 'work' : pm } }); S.rep = false; S.perm = null; delete S.pin[key()]; S.draft[key()] = ''; focus(); draw() }
 /** 输入框下面只有这一行，不管有多少件：几项待处理，点开再看。没有就不出现；运行中的看侧边栏 */
 function waitLine(off) { // 开始打字就淡出，位置留着，输入框不会跳
   const L = [...S.chats.values()].sort((a, b) => b.at - a.at), A = S.autos ?? [], c1 = (c) => ({ k: c.id, t: c.t, x: C(c.say) ?? needs(c), go: () => open(c.id) }), a1 = (x) => ({ k: x.id, t: x.t, x: lineOf(x), go: () => autos(x.id) }), l = [...L.filter((c) => c.wait).map(c1), ...A.filter((x) => needy(x) || fell(x)).map(a1)], op = S.menu === 'wt'
