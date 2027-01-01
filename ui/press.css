@@ -1,0 +1,42 @@
+/* 按下反馈：只在这里改。按下立刻变，松开用 --pm 恢复；禁用的不变 */
+@property --pc{syntax:'<color>';inherits:false;initial-value:transparent}
+.ap{
+  --p0:var(--hv); /* 整行加深多少 */
+  --p1:var(--sl); /* 小按钮加深多少 */
+  --p2:color-mix(in srgb,var(--pt) 24%,transparent); /* 实心按钮 */
+  --p3:rgba(128,128,128,.2); /* 盖在图片上：浅的变深，深的变浅 */
+  --pz:.97; /* 文字按钮缩小到 */
+  --pi:.92; /* 图标按钮缩小到 */
+  --pm:--pc .14s ease-out,scale .14s ease-out}
+@media (prefers-reduced-motion:reduce){.ap{--pz:1;--pi:1}}
+
+/* 加深是盖在原来底色上的一层，所以总比移上去时再深一点，也不用每种按钮各写一个颜色 */
+.ap :is(button,.fo,.atr,.dg h3,.tw>i){background-image:linear-gradient(var(--pc),var(--pc))!important}
+:where(.ap :is(button,.fo,.atr,.dg h3,.md a)){transition:var(--pm)}
+.ap .cy{transition:opacity .12s,var(--pm)}.ap .atr{transition:background-color .12s,var(--pm)}.ap .bar .ob,.ap .whp .dys button{transition:background-color .15s,color .15s,var(--pm)}.ap .tw>i{transition:background-color .15s,var(--pm)}
+
+/* 都加深。名单里是整行的、卡片和图片，只加深；其余是小按钮，再略微缩小 */
+.ap button:active:not(:disabled,[aria-disabled=true],.off){--pc:var(--p0);transition:none}
+.ap button:not(.nv,.fo1,.ti,.tr,.idr,.mi,.mbo,.one,.dh,.rd,.fl,.rnh,.fr,.dr,.cxh,.cd,.fg,.im,.spim,.lkn,.ln0,.hb,.fc,.bz,.op1 *,.xe *,.thm *,.lst .mc,.tt .ob):active:not(:disabled,[aria-disabled=true],.off){--pc:var(--p1);scale:var(--pz);
+  &:is(.ib,.kyb,.mbi,.addb,.go,.tw,.mbl *){scale:var(--pi)}
+  &:after{content:"";position:absolute;inset:-4px} /* 缩小后边上空出的一圈仍算按钮，点在边上不会落空 */
+  &.ob{overflow:visible;min-width:0}}
+
+/* 实心按钮和开关 */
+.ap :is(.bt.pr,.bt.dg3,.go):active:not(:disabled,[aria-disabled=true],.off){--pc:var(--p2)}
+.ap .tw:active:not(:disabled){--pc:transparent}.ap .tw:active:not(:disabled)>i{--pc:var(--p1);transition:none}.ap .tw[aria-checked=true]:active:not(:disabled)>i{--pc:var(--p2)}
+
+/* 底色画在外面一层的行：加深整行，不只加深里面的按钮。按行里的小图标时，行不变 */
+.ap .fo:has(>:is(.fo1,.nv):active),.ap .atr:active:not(:has(:is(.atb,.pm):active)){--pc:var(--p0);transition:none}.ap .dg h3:has(>.dh:active){--pc:var(--p1);transition:none}
+.ap :is(.fo>.fo1,.fo>.nv,.atr>.ti,.dh,.hb,.cd,.fg,.thm button,.ln0,.rd):active:not(:disabled,[aria-disabled=true],.off),.ap:has(.fo.drag) .fo.fo{--pc:transparent}
+.ap .rd{position:relative}.ap .rd:before{content:"";position:absolute;inset:0 -10px;border-radius:var(--r2);transition:background-color .14s;pointer-events:none}.ap .rd:active:before{background:var(--p1);transition:none}
+.ap .hb .in1{transition:background-color .14s}.ap .hb:active .in1{background:var(--p1);transition:none}
+
+/* 图片和卡片：盖在图上 */
+.ap .fg:after{content:"";position:absolute;inset:0}.ap :is(.th,.pv0,.fg):after{transition:background-color .14s}.ap :is(.cd:active .th,.thm button:active .pv0,.fg:active):after{background-color:var(--p3);transition:none}
+.ap :is(.im,.spim) img{transition:opacity .14s}.ap :is(.im,.spim):active img{opacity:.8;transition:none}
+.ap .ln0:active svg{background:color-mix(in srgb,var(--fc),var(--tx) 20%)}
+
+/* 没有底色的文字按钮：四周多画 3 像素，不占位置 */
+.ap :is(.sm,.tb1,.ulk,.lkn,.w1,.lab button){border-radius:var(--r1);box-shadow:0 0 0 3px var(--pc)}
+.ap .md a{border-radius:var(--r1);background-color:var(--pc);box-shadow:0 0 0 2px var(--pc)}.ap .md a:active{--pc:var(--p1);transition:none}

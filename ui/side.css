@@ -1,0 +1,54 @@
+/* 新对话页的技能菜单要在输入框下面，原来盖住了输入框 */
+.ap .nw .cp .pw.cxw:has(>.skp){position:static}
+/* 左侧 */
+.ap .nog{margin:0;padding:0 10px;font-size:13px;line-height:32px;color:var(--sf)}.ap .nog.in{padding-left:38px;line-height:28px}
+.ap .fh{margin:12px 0 2px;padding:0 10px;font-size:12px;line-height:20px;font-weight:400;color:var(--sf)}.gp section:first-of-type>.fh{margin-top:2px}
+.ap .ch1 .nv{flex:1;min-width:0;width:auto}.ap .ch1 .nv:hover{background:none}.ap .ch1.sel{background:var(--sl)}.ch1.arc .nv>span{color:var(--sf)}.ap .ch1:hover .nv,.ap .ch1.on .nv{padding-right:0}.ap .ch1{min-height:32px}.ap .ch1>.nm{height:28px;margin:0 6px 0 4px;padding:0 6px;font-size:14px;font-weight:400}.ch1>.sl0{margin-left:12px}
+.ap .pm .mi,.ap .tt .mi,.ap .pgt .ms0 .mi{min-height:32px;gap:8px}.mi>svg{flex:none;color:var(--sf)}.mi.dg1>svg{color:var(--rd)}.ap .mi small{font-size:12px}
+.fo.pw.drag{opacity:.45}.gp section{position:relative}.gp section.drop:before{content:"";position:absolute;z-index:2;left:8px;right:4px;top:-2px;height:2px;border-radius:1px;background:var(--fc)}.gp section.drop.end:before{top:auto;bottom:-2px}.ap:has(.fo.drag),.ap:has(.fo.drag) button{cursor:grabbing}.ap:has(.fo.drag) .fo .ac{display:none!important}.ap:has(.fo.drag) .fo:not(.sel){background:none}.ap:has(.fo.drag) .fo .fi1>svg{opacity:1}.ap:has(.fo.drag) .fo .cv{opacity:0}.sb [data-f]{--bg:var(--sd)}
+/* 两行的清单 */
+.ap .one.two{height:52px}.one.two>span{line-height:20px}.ap .one.two>span small{display:block;font-size:12px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.one small.bad{color:var(--rd)}.one small.wait{color:var(--wt)}
+.lst .sh{display:flex;align-items:center;margin-top:12px}.lst .sh h2{flex:1;margin:0}.lst .sh .ib{width:28px;height:28px}.lst>.fad .nil{padding:4px 10px}
+.ap .pgt>.pw{flex:none}.ap .pgt .ms0 .po{width:200px;--pw:200px}.pgt .ib[aria-expanded=true]{background:var(--sl);color:var(--tx)}
+/* 模型 */
+.pgt h1 em{display:inline-block;margin-left:8px;padding:0 6px;border-radius:var(--r1);box-shadow:inset 0 0 0 1px var(--ed);font-style:normal;font-size:12px;line-height:20px;font-weight:400;color:var(--sf);vertical-align:3px}
+.pgx .gc.qg{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;padding:16px 0 0}.qg>div>div{display:flex;align-items:baseline;gap:6px;font-size:13px;line-height:18px;color:var(--sf)}.qg span,.qg b,.qg small{white-space:nowrap}.qg b{font-weight:500;color:var(--tx)}.qg small{margin-left:auto;font-size:12px}.qg u{display:block;height:4px;margin-top:8px;border-radius:2px;background:var(--sl);overflow:hidden}.qg u i{display:block;height:100%;border-radius:2px;background:var(--md)}.qg .lo b{color:var(--wt)}.qg .lo u i{background:var(--wt)}.qg p{grid-column:1/-1;margin:0;font-size:13px;line-height:18px;color:var(--sf)}.pgx .gc:has(>.rw)+.qg{border-top:1px solid var(--ln)}
+.pgx .mhd{position:relative}.pgx .mhd>span{margin:0 6px 0 auto;width:auto;font-size:12px}.mhd .kyb{width:28px;height:28px}.mhd .kyb,.pgx .mhd>.kyb{margin:0 2px 0 0}.mhd .kyb[aria-expanded=true]{background:var(--sl);color:var(--tx)}
+.mrw{position:relative;display:flex;align-items:center;gap:8px;height:44px;font-size:14px;line-height:20px;background:var(--bg)}.mrw+.mrw{border-top:1px solid var(--ln)}.mrw>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrw>span small{margin-left:8px;font-size:12px;color:var(--sf)}.mrw .mk,.mck .mk{flex:none;display:grid;place-items:center;width:16px;height:16px;color:var(--md)}.mrs.of{opacity:.5}
+.ap .mrw .mbk{height:28px;padding:0 6px 0 8px;box-shadow:none;background:none;color:var(--md);font-size:13px}.ap .mrw .mbk:hover,.ap .mrw .mbk[aria-expanded=true]{background:var(--hv);color:var(--tx)}
+.ap .mrb{flex:none;height:28px;padding:0 8px;border-radius:var(--r2);font-size:13px;color:var(--md);opacity:0}.ap .mrb:hover{background:var(--hv);color:var(--tx)}.ap .mrx{flex:none;width:28px;height:28px;margin-right:2px;opacity:0;color:var(--sf)}.ap .mrx:hover:not(:disabled){background:var(--hv);color:var(--tx)}.mrw:hover .mrb,.mrw:hover .mrx,.mrw:has(:focus-visible) .mrb,.mrw:has(:focus-visible) .mrx{opacity:1}.ap .mrw .mrx:disabled{opacity:0}
+.ap .apo{top:32px;bottom:auto;left:auto;right:0;--pw:280px;--y:-4px;max-height:none;overflow:visible;font-weight:400}.apo .xs{margin:2px 2px 6px}.apl{max-height:min(338px,46vh);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ed) transparent}.apl h4{margin:0;padding:8px 10px 2px;font-size:12px;line-height:18px;font-weight:400;color:var(--sf)}.apl .nil{margin:0;padding:8px 10px;font-size:13px;color:var(--sf)}.ap .apo .mi{min-height:32px;gap:8px;font-size:14px}.ap .mck:disabled{opacity:1;cursor:default}.ap .mck:disabled .mk:first-child{opacity:.4}.ap .apa{display:flex;align-items:center;gap:8px;margin:4px 0 0;padding:4px 10px;font-size:12px;line-height:20px;color:var(--md)}.apa .sp{width:12px;height:12px}
+/* 选日子 */
+.des.pre{white-space:pre-wrap}.rw .sz small{display:inline!important;margin-left:-2px}.pgx .rw .sz{display:flex;align-items:center;gap:6px}.pgx .rw .sz:not(:has(svg)):not(:has(small)){display:block}
+
+.dys{display:flex;gap:4px}.ap .dys button{width:32px;height:32px;border-radius:var(--r2);font-size:13px;color:var(--sf);box-shadow:inset 0 0 0 1px var(--ln)}.ap .dys button:hover{background:var(--hv)}.ap .dys button[aria-pressed=true]{background:var(--sl);box-shadow:none;color:var(--tx);font-weight:500}
+
+@media (max-width:759px){.pgx .gc.qg{gap:0 18px}.qg>div>div{flex-wrap:wrap}.qg b{margin-left:auto}.qg small{order:3;width:100%;margin:0}.pgx .rw:has(.sg){flex-wrap:wrap}.dys{gap:3px}.ap .dys button{width:30px}}
+
+.gp section.drag{opacity:.45}.gp section.drop{position:relative}.gp section.drop:before{content:"";position:absolute;left:10px;right:10px;top:-2px;height:2px;border-radius:1px;background:var(--fc)}
+.ap .ch1.hv{background:var(--hv)}.ap .ch1.hv .ac{display:flex}
+
+/* 左侧：原地搜索、可以恢复的一行、已归档 */
+.ap .sb .sh{padding-right:0}
+.ap .sb .xs.wf{height:32px;margin:14px 0 0;padding-right:2px}.ap .wf>svg{margin-right:10px}.ap .wf input{padding-right:0}.ap .wf .ib{width:28px;height:28px}
+.ap .fn1{align-items:flex-start;gap:4px;min-height:48px;padding:5px 10px 5px 8px}.fn1 .sl0{height:20px}.fn1>span b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;line-height:20px}.ap .fn1 small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;font-size:12px;line-height:17px}.fn1 mark{background:none;color:inherit;font-weight:600}.fn1 small mark{color:var(--tx)}
+.ap .ch1 .ac{padding-right:3px}
+
+.ap .fo.hv{background:var(--hv)}.ap .fo.hv .ac{display:flex}.ap nav[aria-label=搜索结果]{padding-top:6px}.fn1+.fn1{margin-top:2px}.gp .fh{margin-top:4px}
+.ap .nv.st1{padding-left:10px}.ap .ch1>.sl0{margin-left:10px}
+@media (max-width:759px){.ap .fo:not(:hover,.on,.hv,:has(:focus-visible)) .ac{display:none}}
+
+/* 左侧：排列方式、层级、置顶、卡片 */
+.ap .sh .ib[aria-expanded=true]{background:var(--sl);color:var(--tx)}
+.gp section section{margin:2px 0}.gp section[style] .fo1{padding-left:calc(10px + var(--d)*16px)}.gp section[style] .nv.st1{padding-left:calc(10px + var(--d)*16px)}.gp section[style]>.nog.in,.gp section[style]>.nv.mo{padding-left:calc(36px + var(--d)*16px)}
+.ap .fo.me1:not(.op) .fi1>svg{color:var(--fc)}
+.ap .ch1 .ac .ib{width:24px;height:28px}.ap .ch1 .ac{padding-right:5px}
+.ap .ccd{width:max-content;max-width:280px;padding:8px 12px;pointer-events:none;font-size:13px;line-height:18px;color:var(--sf)}.ccd b{display:block;font-weight:500;color:var(--tx);overflow-wrap:anywhere}.ccd p{margin:2px 0 0}
+.fnr .fh{margin:10px 0 2px}.fnr .fh:first-child{margin-top:2px}.ap .fn1.s1{min-height:32px;align-items:center}.fn1 .sl0 svg{color:var(--sf)}
+
+/* 按时间排时的小标题，置顶和下面分开一点 */
+.gp .fh{margin:10px 0 2px}.fn1>.sl0{position:relative;left:1px}.sb .gp:after{content:"";position:sticky;z-index:1;bottom:0;display:block;height:18px;background:linear-gradient(transparent,var(--sd));pointer-events:none}
+/* 窗口里左侧是半透明的，盖一层底色会露出一条，改成让内容自己淡出。菜单开着时不淡，免得连菜单一起淡掉 */
+.nat .sb .gp:after{background:none}.nat .sb .gp:not(:has(.po,.pm,.ccd)){-webkit-mask:linear-gradient(#000 calc(100% - 18px),transparent);mask:linear-gradient(#000 calc(100% - 18px),transparent)}
+.ap .gp{padding-bottom:0}.gp section[data-g=pin]+section{margin-top:8px}.gp section[data-g=pin]+section>.fh:first-child{margin-top:0}.fn1 .sl0 svg,.ch1 .sl0 svg{color:var(--sf)}
+.ap .gp button:focus-visible{outline-offset:-2px}

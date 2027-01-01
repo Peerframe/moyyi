@@ -2,14 +2,13 @@
 /* 跟外面说话：窗口里走 WebKit，测试时走 window.moyyiSend */
 const post = (m) => (window.webkit?.messageHandlers?.moyyi ? window.webkit.messageHandlers.moyyi.postMessage(JSON.stringify(m)) : window.moyyiSend?.(JSON.stringify(m)))
 
-const S = { all: false, set: { ws: [], perm: 'work', to: 'claude', mod: {}, look: 'auto', size: 'm', send: 'enter', limit: 'ask', paid: 'off', tell: {} }, chats: new Map(), items: new Map(), model: new Map(), agents: {}, plugs: [], goods: [], tips: [], pin: {}, v: 'new', cur: null, ws: null, draft: {}, att: {}, pics: new Map(), name: null, sure: false, over: false, menu: null, side: true, file: false, span: 'job', fold: {}, more: {}, ex: {}, new: new Set(), no: null, find: null, big: null, W: innerWidth, miss: [], shut: [], at: {}, edit: null, dlg: null, perm: null, notes: {}, note: null, hit: null, tab: 'diff', pl: null, pg: null, row: null, oops: null, held: {}, tree: null, from: null, looks: new Map(), ctx: new Map(), cxm: false, see: null, pull: null, kind: 'plug', sk: null, skl: null, skc: {} }
-const PERM = tt(() => [['view', T('仅可查看'), T('只读取，不修改文件')], ['work', T('工作区内修改'), T('超出工作区或删除文件前会询问')], ['auto', T('自动审查'), T('由 Agent 判断每项操作，风险低的直接运行，其余询问你。审查会使用会员额度')], ['free', T('完全权限'), T('不再询问，直接执行')]])
+const S = { all: false, set: { ws: [], perm: 'work', to: 'claude', mod: {}, look: 'auto', size: 'm', send: 'enter', limit: 'ask', paid: 'off', tell: {} }, chats: new Map(), items: new Map(), model: new Map(), agents: {}, plugs: [], goods: [], tips: [], pin: {}, v: 'new', cur: null, ws: null, draft: {}, att: {}, pics: new Map(), name: null, sure: false, over: false, menu: null, side: true, file: false, span: 'job', fold: {}, more: {}, ex: {}, new: new Set(), find: null, big: null, W: innerWidth, miss: [], shut: [], at: {}, edit: null, dlg: null, perm: null, notes: {}, note: null, hit: null, tab: 'diff', job: null, pl: null, pg: null, row: null, oops: null, held: {}, tree: null, from: null, looks: new Map(), ctx: new Map(), cxm: false, see: null, pull: null, kind: 'plug', sk: null, skl: null, skc: {} }
+/** 四种权限：键、名称、说明、图标。图标只看轮廓就分得开，不用颜色区分 */
+const PERM = tt(() => [['view', T('仅可查看'), T('只读取，不修改文件'), 'eye'], ['work', T('工作区内修改'), T('超出工作区或删除文件前会询问'), 'pen'], ['auto', T('自动审查'), T('由 Agent 判断每项操作，风险低的直接运行，其余询问你。审查会使用会员额度'), 'guard'], ['free', T('完全权限'), T('不再询问，直接执行'), 'unlock']])
 const LOOK = tt(() => [['auto', T('跟随系统')], ['light', T('浅色')], ['dark', T('深色')]])
 
-const I = { side: '<rect x="2.5" y="3.5" width="13" height="11" rx="2.5"/><path d="M7 3.5v11"/>', sider: '<rect x="2.5" y="3.5" width="13" height="11" rx="2.5"/><path d="M11 3.5v11"/>', plus: '<path d="M9 3.5v11M3.5 9h11"/>', gear: '<circle cx="9" cy="9" r="2.3"/><path d="M9 2.5v2M9 13.5v2M2.5 9h2M13.5 9h2M4.4 4.4l1.4 1.4M12.2 12.2l1.4 1.4M4.4 13.6l1.4-1.4M12.2 5.8l1.4-1.4"/>', chev: '<path d="M7.5 5.5L11 9l-3.5 3.5"/>', down: '<path d="M5.5 7.5L9 11l3.5-3.5"/>', check: '<path d="M4 9.5l3.3 3.3L14 5.8"/>', shield: '<path d="M9 2.8l5 1.9v3.9c0 3-2 5.4-5 6.6-3-1.2-5-3.6-5-6.6V4.7z"/>', folder: '<path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h2.8l1.6 1.8h5.6a1.5 1.5 0 0 1 1.5 1.5v5.2a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"/>', x: '<path d="M5 5l8 8M13 5l-8 8"/>', file: '<path d="M5 2.8h5l3.500 3.500v8.900H5z"/><path d="M10 2.800v3.500h3.500"/>', up: '<path d="M9 14V4.500M4.800 8.500L9 4.300l4.200 4.200"/>', find: '<circle cx="8" cy="8" r="4.700"/><path d="M11.500 11.500l3.300 3.300"/>', copy: '<rect x="6.500" y="6.500" width="8.300" height="8.300" rx="2"/><path d="M11.500 3.300H5.300a2 2 0 0 0-2 2v6.200"/>',
-  ext: '<rect x="3" y="3" width="5" height="5" rx="1.3"/><rect x="3" y="10" width="5" height="5" rx="1.3"/><rect x="10" y="10" width="5" height="5" rx="1.3"/><path d="M12.5 2.5l3 3-3 3-3-3z"/>', page: '<rect x="2.5" y="3.5" width="13" height="11" rx="2.5"/><path d="M2.5 7h13"/>', dots: '<path d="M4.5 9h.01M9 9h.01M13.5 9h.01" stroke-width="2.2"/>', new: '<circle cx="9" cy="9" r="6.3"/><path d="M9 6.3v5.4M6.3 9h5.4"/>', warn: '<circle cx="9" cy="9" r="6.3"/><path d="M9 5.7v3.8M9 12.1h.01"/>', info: '<circle cx="9" cy="9" r="6.3"/><path d="M9 8.5v3.8M9 5.9h.01"/>', back: '<path d="M10.5 5.5L7 9l3.5 3.5"/>',
-  open: '<path d="M2.5 12.8V5.5A1.5 1.5 0 0 1 4 4h2.8l1.6 1.8H13a1.5 1.5 0 0 1 1.5 1.5v.9"/><path d="M2.7 14.2l1.9-5A1.5 1.5 0 0 1 6 8.2h9.1a.8.8 0 0 1 .75 1.08l-1.6 4.35a1.5 1.5 0 0 1-1.4 1H3.2a.5.5 0 0 1-.5-.43z"/>', addf: '<path d="M8.5 14.5H4A1.5 1.5 0 0 1 2.5 13V5.5A1.5 1.5 0 0 1 4 4h2.8l1.6 1.8H14a1.5 1.5 0 0 1 1.5 1.5v1.2"/><path d="M13.2 10.8v4.8M10.8 13.2h4.8"/>' }
-const ic = (n, w = 18) => h('svg', { width: w, height: w, viewBox: '0 0 18 18', 'aria-hidden': 'true' }, [...I[n].matchAll(/<(\w+)([^>]*?)\/>/g)].map(([, t, a]) => h(t, Object.fromEntries([...a.matchAll(/([\w-]+)="([^"]*)"/g)].map((x) => [x[1], x[2]])))))
+/** 只有三种大小：14 行内，16 平常，20 大格子。线条粗细不跟着大小变 */
+const ic = (n, z = 16, w = z < 16 ? 14 : z < 19 ? 16 : 20) => h('svg', { class: 'i-' + n, width: w, height: w, viewBox: '0 0 24 24', style: `stroke-width:${((w > 16 ? 1.6 : 1.4) * 24 / w).toFixed(2)}`, 'aria-hidden': 'true' }, [...I[n].matchAll(/<(\w+)([^>]*?)\/>/g)].map(([, t, a]) => h(t, Object.fromEntries([...a.matchAll(/([\w-]+)="([^"]*)"/g)].map((x) => [x[1], x[2]])))))
 
 /** 离今天几天，昨天是 -1 */
 const days = (ms) => { const n = (x) => new Date(x).setHours(0, 0, 0, 0); return Math.round((n(ms) - n(Date.now())) / 864e5) }
@@ -51,80 +50,76 @@ const narrow = () => S.W < 760
 let queued = false
 function draw() { if (!queued) { queued = true; requestAnimationFrame(paint) } }
 function paint() {
-  queued = false; const root = document.getElementById('app'), scr = root.querySelector('.scr'), stay = scr && scr.dataset.id === S.cur && S.up && !S.mine; S.mine = false
-  const dark = S.set.look === 'dark' || (S.set.look === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
-  patch(root, S.all ? [h('div', { class: `ap ${dark ? 'dk' : 'lt'} z-${S.set.size ?? 'm'}` }, scrim(), under([S.side ? side() : null, main(), S.file && chat() && hasPanel() ? panel() : null]), tips(), S.edit ? editor() : null, S.dlg ? dialog() : null, S.find ? finder() : null, S.big ? big() : null)] : []); if (S.dk !== dark) { S.dk = dark; tell({ vars: vars() }) }
+  queued = false; const root = document.getElementById('app'), scr = root.querySelector('.scr'), was0 = spots(root), stay = scr && scr.dataset.id === S.cur && S.up && !S.mine; S.mine = false
+  const dark = S.set.look === 'dark' || (S.set.look === 'auto' && (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches))
+  const [sc1, pn1] = S.all ? sideOut(scrim(), S.file && chat() && hasPanel() ? panel() : auSide() ? autoSide() : null) : []
+  patch(root, S.all ? [h('div', { class: `ap ${dark ? 'dk' : 'lt'} z-${S.set.size ?? 'm'}` }, sc1, under([S.side ? side() : null, main(), pn1]), tips(), toaster(), S.edit ? editor() : null, S.dlg ? dialog() : null, S.big ? big() : null)] : []); glide(root, was0); seat1(root); if (S.all && S.dk !== dark) { S.dk = dark; tell({ vars: vars() }) }
   const now = root.querySelector('.scr'); if (now && !stay) now.scrollTop = now.scrollHeight
   // 从空间过来的，翻到做它的那一段
   if (now && S.seek && S.items.has(S.cur)) { const e = [...now.firstChild.childNodes].find((n) => n.key === S.seek); S.seek = null; if (e) { e.scrollIntoView({ block: 'center' }); S.up = now.scrollHeight - now.scrollTop - now.clientHeight > 40 } }
   fitViews(root)
-  if (S.goto) { const e = [...root.querySelectorAll('.dg')].find((x) => x.dataset.p === S.goto); S.goto = null; e?.scrollIntoView({ block: 'start' }) }
+  if (S.goto) { const e = root.querySelector(`.tl0 [data-z="${S.goto}"]`); S.goto = null; e?.scrollIntoView({ block: 'start' }) }
   if (S.all) remember()
 }
 /** 开着哪段、话写到哪，交给后台记着，下次打开还在 */
 function remember() { const m = { c: 'here', id: S.v === 'talk' ? S.cur : undefined, ws: S.ws, draft: S.draft, shut: S.shut }, k = JSON.stringify(m); if (k === S.kept) return; S.kept = k; clearTimeout(S.keep); S.keep = setTimeout(() => post(m), 300) }
-const scrim = () => (narrow() && S.side) || (S.file && S.W < 1080 && chat() && hasPanel()) ? h('div', { key: 'sc', class: 'sc', onclick: () => { if (narrow()) S.side = false; S.file = false; draw() } }) : null
+const scrim = () => (narrow() && S.side) || (S.file && S.W < 1080 && chat() && hasPanel()) || (S.W < 1080 && auSide()) ? h('div', { key: 'sc', class: 'sc', onclick: () => { if (narrow()) S.side = false; S.file = false; S.au = null; draw() } }) : null
 
 /** 窄窗口里点开了清单中的一个，顶上放一个返回 */
 const backTo = () => !narrow() ? null : S.v === 'set' && S.part === 'model' && srcOn() ? [T('返回模型'), () => { S.src = null; draw() }] : S.v !== 'plugs' ? null : S.kind === 'skill' ? skillAt() && [T('返回技能列表'), () => { S.skl = null; draw() }] : plugOn() && [T('返回插件列表'), () => { S.pl = null; draw() }]
 /** 上面盖着东西的时候，底下的按不到，也选不到 */
-const under = (l) => { if (S.find || S.big || S.edit || S.dlg) for (const n of l) if (n) n.props.inert = true; return l }
+const under = (l) => { if (S.big || S.edit || S.dlg) for (const n of l) if (n) n.props.inert = true; return l }
 function main() {
   const p = S.v === 'page' ? paged() : undefined, c = chat(), z = c && S.items.get(c.id)?.at(-1)
-  const say = !c ? '' : z?.asks?.length ? NEED[c.need] ?? T('待批准') : c.tree?.do ? C(c.tree.do) : c.need === 'tree' ? T('待处理') : c.later ? T`${clock(c.later)} 自动继续` : z?.err && !z.err.gone ? T('已中断') : z?.k === 'end' && !z.ok ? T('待确认') : c.run ? T`${whoIs(c.a, c)} 运行中` : c.pack ? T('正在压缩') : plugOf(c)?.st === 'try' ? T('测试中') : ''
-  const own = ['set', 'space', 'plugs'].includes(S.v), bk = own && backTo()
+  const say = !c ? '' : z?.asks?.length ? NEED[c.need] ?? T('待批准') : c.tree?.do ? C(c.tree.do) : c.need === 'tree' ? T('待处理') : c.later ? T`${clock(c.later)} 自动继续` : z?.err && !z.err.gone ? T('已中断') : z?.plug && !z.ok && c.wait ? needs(c) : c.run ? T`${whoIs(c.a, c)} 运行中` : c.pack ? T('正在压缩') : plugOf(c)?.st === 'try' ? T('测试中') : ''
+  const own = ['set', 'space', 'plugs', 'auto'].includes(S.v), bk = own && backTo()
   return h('main', { key: 'mn', class: 'mn' + (own ? ' pg' : '') }, h('header', { class: 'hd', inert: S.v === 'space' && !!seeing(), onmousedown: drag }, S.side && !narrow() ? null : [h('div', { class: 'lg' }), h('button', { class: 'ib', 'aria-label': T('展开侧边栏'), title: T('展开侧边栏'), onclick: () => { S.side = true; draw() } }, ic('side'))],
     bk ? h('button', { key: 'bk', class: 'ib', 'aria-label': bk[0], title: bk[0], onclick: bk[1] }, ic('left')) : null, c ? head(c) : p ? h('h1', null, C(p.pg)) : null, c ? c.plug ? h('button', { class: 'w1', title: T('查看插件'), onclick: () => plugs(c.plug) }, T('插件')) : [h('span', { class: 'w1', title: tilde(c.ws) }, nm(c.ws)), c.tree?.br ? h('span', { class: 'br1', title: T`工作树，起始分支 ${c.tree.from}` }, ic('tree', 13), h('span', null, c.tree.br)) : null] : null,
-    c ? h('div', { class: 'r' }, h('span', { class: 'sy' + (c.wait ? ' w' : ''), role: 'status' }, say), hasPanel() ? h('button', { class: 'ib', 'aria-label': S.file ? T('隐藏右侧') : files().length ? T('查看改动') : T('查看过程'), title: S.file ? T('隐藏右侧') : files().length ? T('查看改动 ⌥⌘B') : T('查看过程'), 'aria-expanded': String(S.file), onclick: () => S.file ? (S.file = false, draw()) : reveal(files().length ? 'diff' : 'trace') }, ic('sider')) : null) : p ? h('div', { class: 'r' }, h('button', { class: 'ib', 'aria-label': T('查看插件'), title: T`来自插件“${C(p.t)}”`, onclick: () => plugs(p.id) }, ic('ext'))) : null),
-  S.v === 'set' ? setView() : S.v === 'space' ? spaceView() : S.v === 'plugs' ? S.kind === 'skill' ? skillView() : plugView() : p ? pageView(p) : [c ? h('div', { key: 'scr', class: 'scr', 'data-id': c.id, onscroll: (e) => { const t = e.currentTarget; const up = t.scrollHeight - t.scrollTop - t.clientHeight > 40; if (up !== !!S.up) { S.up = up; draw() } } }, h('div', { class: 'co' }, (S.items.get(c.id) ?? []).map((x) => item(c, x)))) : null, box(c)])
+    c ? h('div', { class: 'r' }, h('span', { class: 'sy' + (c.wait ? ' w' : ''), role: 'status' }, say), c.auto ? h('button', { class: 'ib', 'aria-label': T('查看自动化任务'), title: T('查看自动化任务'), onclick: () => autos(c.auto) }, ic('time')) : null, hasPanel() && !S.file ? h('button', { class: 'ib', 'aria-label': files().length ? T('查看改动') : T('查看过程'), title: files().length ? T('查看改动 ⌥⌘B') : T('查看过程'), 'aria-expanded': 'false', onclick: () => reveal(files().length ? 'diff' : 'trace', null) }, ic('sider')) : null) : p ? h('div', { class: 'r' }, h('button', { class: 'ib', 'aria-label': T('查看插件'), title: T`来自插件“${C(p.t)}”`, onclick: () => plugs(p.id) }, ic('ext'))) : null),
+  S.v === 'set' ? setView() : S.v === 'space' ? spaceView() : S.v === 'auto' ? autoView() : S.v === 'plugs' ? S.kind === 'skill' ? skillView() : plugView() : p ? pageView(p) : [c ? h('div', { key: 'scr', class: 'scr', 'data-id': c.id, onscroll: (e) => { if (S.menu === 'undo') { S.menu = null; draw() } const t = e.currentTarget; const up = t.scrollHeight - t.scrollTop - t.clientHeight > 40; if (up !== !!S.up) { S.up = up; draw() } } }, h('div', { class: 'co' }, (S.items.get(c.id) ?? []).map((x) => item(c, x)))) : null, box(c)])
 }
 
 /** 标题，点开能改名、能删 */
 function head(c) {
   const on = S.menu === 'chat', keep = () => { const t = S.name?.t.trim(); if (S.name && t && t !== c.t) post({ c: 'name', id: c.id, t }); S.name = null; draw() }
-  if (S.name?.id === c.id) return h('input', { key: 'nm', class: 'nm', id: 'nm', 'aria-label': T('对话名称'), maxlength: 60, value: S.name.t, oninput: (e) => { S.name.t = e.target.value }, onblur: keep, onkeydown: (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); keep(); focus() } if (e.key === 'Escape') { e.stopPropagation(); S.name = null; draw(); focus() } } })
+  if (S.name?.id === c.id && !S.name.side) return h('input', { key: 'nm', class: 'nm', id: 'nm', 'aria-label': T('对话名称'), maxlength: 60, value: S.name.t, oninput: (e) => { S.name.t = e.target.value }, onblur: blurOut(keep), onkeydown: (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); keep(); focus() } if (e.key === 'Escape') { e.stopPropagation(); S.name = null; draw(); focus() } } })
   return h('div', { key: 'tt', class: 'pw tt' }, h('button', { class: 'ob', 'aria-expanded': String(on), title: c.t, onclick: () => { S.menu = on ? null : 'chat'; S.sure = false; draw() } }, h('h1', null, c.t), h('i', { class: 'ch' }, ic('down', 14))), on ? h('div', { class: 'po' },
-    h('button', { class: 'mi', onclick: () => { S.menu = null; S.name = { id: c.id, t: c.t }; draw(); focus('nm') } }, h('span', null, T('重命名'))),
-    h('button', { class: 'mi' + (S.sure ? ' dg1' : ''), disabled: !!c.run, onclick: () => { if (!S.sure) { S.sure = true; return draw() } S.menu = null; post({ c: 'del', id: c.id }) } }, h('span', null, S.sure ? T('再次点击确认删除') : c.plug ? T('删除插件') : T('删除对话'), h('small', null, c.run ? T('运行中，请先停止') : c.plug ? T('插件和它保存的数据会移到废纸篓') : c.tree?.n ? T`${c.tree.n} 个文件未合并，工作树会保留，可在设置中删除` : S.sure ? T('无法恢复，不影响已修改的文件') : T`不影响已修改的文件${c.back ? T('，但之后无法撤销改动') : ''}`)))) : null)
+    chatActs(c)) : null)
 }
 /** 附的图片和文件。图片要看到时才跟后台要 */
 function pics(c, z) {
   return h('div', { class: 'at' }, z.att.map((a) => { if (!a.f) return h('button', { class: 'fc', title: T('在访达中显示\n') + a.path, onclick: () => post({ c: 'show', path: a.path }) }, ic('file', 16), h('span', null, a.n)); const k = c.id + a.f, u = S.pics.get(k); if (u === undefined) { S.pics.set(k, ''); post({ c: 'pic', id: c.id, f: a.f }) } return u ? h('button', { class: 'im', title: T('查看大图'), onclick: () => { S.big = { u, n: a.n }; draw() } }, h('img', { src: u, alt: a.n })) : h('span', { class: 'fc' }, a.n) }))
 }
 const big = () => h('div', { key: 'bg', class: 'bg', role: 'dialog', 'aria-modal': 'true', 'aria-label': S.big.n, onclick: () => { S.big = null; draw() } }, h('img', { src: S.big.u, alt: S.big.n }))
-/** 打开改动，翻到这个文件 */
-const show = (z, p) => { S.file = true; S.tab = 'diff'; S.note = null; S.span = z.job && z.job === jobs().at(-1) ? 'job' : 'all'; S.goto = p; delete S.fold[p]; draw() }
-const chip = (z) => (f) => h('button', { key: f.p, class: 'fl', title: z.off?.includes(f.p) ? f.p + T('\n已撤销') : f.p, disabled: !!z.off?.includes(f.p), onclick: () => show(z, f.p) }, h('span', { class: f.gone ? 'gn' : '' }, base(f.p)), stat(f))
-
-/** 刚做完的这件事能不能放回去 */
-const latest = (c) => c.back && c.back.job === S.items.get(c.id)?.findLast((x) => x.k === 'ag')?.job ? c.back : undefined
+/** 名字后面的用时。点开在右侧看它做了哪些步骤 */
+function took(z) {
+  const t = z.live || z.ms < 1000 ? '' : time(z.ms); if (!worked(z).length) return t ? h('small', null, t) : null
+  const x = summary(z) || T('开始处理'); return h('button', { class: 'sm', title: x, 'aria-label': T`查看过程：${x}`, onclick: () => reveal('trace', z.job, z.id) }, t || T('过程'), h('i', { class: 'cv' }, ic('chev', 14)))
+}
 
 function item(c, z) {
   if (z.k === 'me') return h('div', { key: z.id, class: 'mw' }, z.skill ? h('div', { class: 'at' }, skillChip(z.skill)) : null, z.att?.length ? pics(c, z) : null, z.notes ? noteList(z.notes) : null, z.x ? h('div', { class: 'me' }, z.x) : null)
   if (z.k === 'no') return h('div', { key: z.id, class: 'ps2' + (z.ic ? ' ic1' : '') }, z.ic ? ic(z.ic, 15) : null, z.url ? h('button', { title: T('在 GitHub 中打开'), onclick: () => link(z.url) }, C(z.x)) : C(z.x))
-  if (z.k === 'end') return !z.ok || z.ok === 2 ? null : h('div', { key: z.id, class: 'dn' }, ic('check', 16), z.plug === 1 ? T('已启用') : z.plug ? T('已更新') : T('已确认'))
+  if (z.k === 'end') return z.plug && z.ok === 1 ? h('div', { key: z.id, class: 'dn' }, ic('check', 16), z.plug === 1 ? T('已启用') : T('已更新')) : null
   if (z.k === 'back') {
-    const last = z === S.items.get(c.id)?.at(-1); return h('section', { key: z.id, class: 'en bk' }, h('b', null, z.old ? T`已撤销“${z.old}”中 ${z.p.length} 个文件的改动` : T`已撤销 ${z.p.length > 1 ? T`${z.p.length} 个文件` : base(z.p[0]) + ' '}的改动`),
-      last ? h('div', { class: 'bs' }, c.back ? undo(c, 'bt', true) : null, c.redo ? h('button', { class: 'bt', onclick: () => post({ c: 'redo', id: c.id }) }, T('恢复改动')) : null) : null,
-      z.left.length || z.part ? h('div', { class: 'wr' }, h('p', null, z.left.length ? T`未撤销：${z.left.map((f) => T`${f.p}（${C(f.x)}）`).join(T('、'))}` : null, z.part ? h('small', null, T('文件夹过大，由命令修改的文件可能未撤销。')) : null)) : null)
+    const last = z === S.items.get(c.id)?.at(-1), t = z.old ? T`已撤销“${z.old}”中 ${z.p.length} 个文件的改动` : T`已撤销 ${z.p.length > 1 ? T`${z.p.length} 个文件` : base(z.p[0]) + ' '}的改动`, x = [z.left.length ? T`未撤销：${z.left.map((f) => T`${f.p}（${C(f.x)}）`).join(T('、'))}` : '', z.part ? T('文件夹过大，由命令修改的文件可能未撤销。') : ''].filter(Boolean)
+    if (!last) return h('div', { key: z.id, class: 'ps2' }, [t, ...x].join(T('，')))
+    return h('section', { key: z.id, class: 'rs' }, h('div', { class: 'chg' }, h('p', null, t, x.map((y) => h('small', null, y))), c.redo ? h('button', { class: 'ib', 'aria-label': T('恢复改动'), title: T('恢复改动'), onclick: () => post({ c: 'redo', id: c.id }) }, ic('redo1', 16)) : null))
   }
   if (z.k === 'ho') return pass(z)
-  const said = mainText(z), steps = z.parts.filter((p) => p !== said && p.kind !== 'quiet' && (p.kind || p.x.trim())), on = z.parts.findLast((p) => p.on && p.kind !== 'quiet'), op = !!S.ex[z.id], sum = summary(z), t = said && told(said, !!z.live), card = holds(c, z)
-  return h('article', { key: z.id, class: 'ag' }, h('div', { class: 'wh' }, h('i', { class: 'd d-' + (z.a ?? 'claude') }), by(z), z.live || z.ms < 1000 ? null : h('small', null, time(z.ms)), z.use ? h('small', { title: T`按量计费，每轮最多 ${z.use.max} 次` }, T`${z.use.n} 次请求`) : null, t?.c), packed(z, false),
+  const said = mainText(z), on = z.parts.findLast((p) => p.on && p.kind !== 'quiet'), t = said && told(said, !!z.live)
+  return h('article', { key: z.id, class: 'ag' }, h('div', { class: 'wh' }, h('i', { class: 'd d-' + (z.a ?? 'claude') }), by(z), took(z), z.use ? h('small', { title: T`按量计费，每轮最多 ${z.use.max} 次` }, T`${z.use.n} 次请求`) : null, t?.c), packed(z, false),
     t?.v,
     z.live && !z.asks.length ? h('div', { class: 'lv' }, h('i', { class: 'sp' }), h('span', null, z.grow ? T('正在新建工作树') : z.tight ? T('正在压缩较早的内容') : on?.eye ? T('正在审查 ') + first1(on.x) : on ? doing(on) : said ? T('正在思考下一步') : T('正在思考')), h('small', { 'data-t': z.since - z.ms }, time(z.ms + Date.now() - z.since))) : null,
     z.tip ? h('div', { class: 'ps2' }, C(z.tip)) : null, vetted(z),
     z.part ? h('div', { class: 'ps2' }, T('文件夹过大，无法列出由命令修改的文件。')) : null,
-    sum || (z.files.length && !card) || z.go ? h('div', { class: 'ft' }, sum ? h('button', { class: 'sm', 'aria-expanded': String(op), onclick: () => { S.ex[z.id] = !op; draw() } }, sum, h('i', { class: 'cv' + (op ? ' o' : '') }, ic('chev', 14))) : null, card ? null : z.files.slice(0, 8).map(chip(z)), !card && z.files.length > 8 ? h('button', { key: T('更多'), class: 'fl', disabled: !still(z).length, onclick: () => show(z) }, T`还有 ${z.files.length - 8} 个`) : null, z.go?.map(goes)) : null,
-    op ? h('div', { class: 'sl' }, steps.map((p, i) => p.kind ? step(z, p, i) : h('p', null, p.x.trim()))) : null,
-    card ? result(c, z) : null, z.cut ? h('div', { class: 'ps2' }, C(z.cut)) : null, z.err && !z.err.gone && z !== items(c).at(-1) ? h('div', { class: 'ps2' }, C(z.err.x)) : null,
-    // 停下了或者没做完，改到一半的也能放回去
-    z.cut && c.back?.job === z.job && z === S.items.get(c.id)?.at(-1) ? h('div', { class: 'ps2' }, T`已修改 ${c.back.n} 个文件${!c.back.by ? '' : c.back.by === c.back.n ? T('，均在运行命令期间变化') : T`，其中 ${c.back.by} 个在运行命令期间变化`}。`, undo(c, 'tb1')) : null, packed(z, true))
+    z.go ? h('div', { class: 'ft' }, z.go.map(goes)) : null,
+    holds(c, z) ? result(c, z) : null, z.cut ? h('div', { class: 'ps2' }, C(z.cut)) : null, z.err && !z.err.gone && z !== items(c).at(-1) ? h('div', { class: 'ps2' }, C(z.err.x)) : null, packed(z, true))
 }
 /** 自动审查替你批准了哪些，为什么 */
 function vetted(z) {
   const l = z.parts.filter((p) => p.said === 5), k = z.id + ':vet', op = !!S.ex[k]; if (!l.length) return null
-  return h('div', { class: 'au0' }, h('button', { class: 'sm', 'aria-expanded': String(op), onclick: () => { S.ex[k] = !op; draw() } }, ic('shield', 15), T`自动批准 ${l.length} 项操作`, h('i', { class: 'cv' + (op ? ' o' : '') }, ic('chev', 14))), op ? h('ul', { class: 'aut' }, l.map((p) => h('li', null, h('code', { title: p.x }, first1(p.x)), h('span', null, p.why || p.note || '')))) : null)
+  return h('div', { class: 'au0' }, h('button', { class: 'sm', 'aria-expanded': String(op), onclick: () => { S.ex[k] = !op; draw() } }, ic('guard', 15), T`自动批准 ${l.length} 项操作`, h('i', { class: 'cv' + (op ? ' o' : '') }, ic('chev', 14))), op ? h('ul', { class: 'aut' }, l.map((p) => h('li', null, h('code', { title: p.x }, first1(p.x)), h('span', null, p.why || p.note || '')))) : null)
 }
 /** 插件里动了哪一处，点一下就到那里 */
 const goes = (g) => { const p = paged(g.p); return h('button', { key: `go:${g.p}:${g.id}`, class: 'fl gx', disabled: !p, title: p ? T`打开${C(p.pg)}` : T('插件未启用'), onclick: () => page(g.p, g.id || null) }, p ? mark(p, 16) : ic('ext', 16), h('span', null, g.t), g.n > 0 ? h('b', { class: 'p' }, `+${g.n}`) : null) }
@@ -139,11 +134,6 @@ const doing = (p) => p.kind === 'run' ? p.note || T('正在运行 ') + p.x.split
 function summary(z) {
   const n = (k) => z.parts.filter((p) => p.kind === k && !p.on), u = (k) => new Set(n(k).map((p) => p.x)).size, yes = z.parts.filter((p) => p.said < 3).length, held = z.parts.filter((p) => p.said === 3).length
   return [[u('skill'), (x) => x > 1 ? T`使用 ${x} 个技能` : T`使用技能 ${n('skill')[0].x}`], [u('read'), (x) => T`读取 ${x} 个文件`], [n('find').length, (x) => T`搜索 ${x} 次`], [u('edit'), (x) => T`修改 ${x} 个文件`], [n('run').length, (x) => T`运行 ${x} 条命令`], [n('draw').length, (x) => T`生成 ${x} 张图片`], [n('web').length, (x) => T`访问网页 ${x} 次`], [n('help').length, (x) => T`执行 ${x} 个子任务`], [n('note').length, () => T('更新笔记')], [n('app').length, (x) => T`使用插件 ${x} 次`], [n('other').length, (x) => T`使用工具 ${x} 次`], [n('ask').length, (x) => T`提问 ${x} 次`], [yes, (x) => T`请求确认 ${x} 次`], [held, (x) => T`插件拦截 ${x} 次`]].filter(([x]) => x).map(([x, f], i) => i ? f(x) : cap(f(x))).join(T('，'))
-}
-function step(z, p, i) {
-  if (p.kind === 'ask' && !p.on) return (p.qa ?? [[p.x, '']]).map(([q, a]) => h('div', { class: 'sp1 qa' }, h('div', null, h('i', null, VERB.ask), h('span', null, q)), h('p', null, a || T('已跳过'))))
-  const k = z.id + ':' + i, op = S.ex[k], mark = p.said === 3 ? T`被“${p.by}”拦截` : p.said === 2 ? T('已拒绝') : p.bad ? T('失败') : p.said === 4 ? T('自动允许') : p.said === 5 ? T('自动批准') : p.said ? T('已允许') : ''
-  return h('div', { class: 'sp1' }, h('button', { onclick: () => { S.ex[k] = !op; draw() }, disabled: !p.out }, h('i', null, VERB[p.kind]), h('span', null, saidOf(p).split('\n')[0]), mark ? h('small', { class: p.said === 2 || p.said === 3 || p.bad ? 'b' : '' }, mark) : null), op && p.out ? h('pre', null, p.out) : null)
 }
 /** 能不能马上用：装好了、登录了、走会员 */
 const ready = (a) => { const g = S.agents[a]; if (PAID.includes(a)) return open1(a); return !!g?.found && g.login !== false && g.how !== 'key' }
@@ -163,7 +153,7 @@ function mention(a) { S.draft[key()] = (S.draft[key()] ?? '').replace(/@$/, '') 
 function menu(name, label, aria, rows, cls = '', off = false, more) {
   const on = S.menu === name && !off
   return h('div', { class: 'pw' }, h('button', { type: 'button', class: 'ob' + cls, 'aria-expanded': String(on), 'aria-label': aria, disabled: !!off, title: off ? chat()?.plug ? T('编写插件时权限固定') : T('本轮结束后可更改') : undefined, onclick: () => { S.menu = on ? null : name; draw() } }, label, h('i', { class: 'ch' }, ic('down', 14))),
-    on ? h('div', { class: 'po' }, rows.map(([t, x, sel, f, off]) => h('button', { type: 'button', class: 'mi', disabled: !!off, onclick: () => { S.menu = null; f(); draw() } }, h('span', null, t, x ? h('small', null, x) : null), h('i', { class: 'ks' }, sel ? ic('check', 16) : null))), more) : null)
+    on ? h('div', { class: 'po' }, rows.map(([t, x, sel, f, off, i]) => h('button', { type: 'button', class: 'mi' + (i ? ' pk' : ''), disabled: !!off, onclick: () => { S.menu = null; f(); draw() } }, i ? ic(i, 16) : null, h('span', null, t, x ? h('small', null, x) : null), h('i', { class: 'ks' }, sel ? ic('check', 16) : null))), more) : null)
 }
 /** 还缺什么，写在输入框下面：没有工作区、找不到文件夹、要用的 Agent 还不能用 */
 function hints(c) {
@@ -171,24 +161,34 @@ function hints(c) {
   const at = c?.plug ? null : !ws ? c ? null : row(ic('folder'), T('选择一个文件夹作为工作区'), T('Agent 会在这个文件夹中读取和修改文件'), btn(T('选择文件夹'), () => post({ c: 'pick' }), 'pr')) : S.miss.includes(ws) ? row(ic('folder'), T`找不到“${nm(ws)}”的文件夹`, T('可能已移动或重命名，对话仍然保留'), btn(T('重新选择'), () => edit(ws))) : null
   return at || bad.length ? h('div', { key: 'hn', class: 'hnt' }, at, bad.map((a, i) => agentRow(a, row, !at && !i))) : null
 }
-/** 放回去的按钮。有跑命令期间变的文件时分成两个，免得把你自己改的也换掉 */
-function undo(c, cls = 'bt', more) { const b = c.back, bt = (t, own) => h('button', { type: 'button', class: cls, onclick: () => { S.no = null; post({ c: 'undo', id: c.id, own }) } }, t); return b.by && b.by < b.n ? [bt(more ? T('继续撤销 Agent 的改动') : T('仅撤销 Agent 的改动'), true), bt(more ? T('继续撤销全部') : T('撤销全部'))] : bt(more ? T('继续撤销上一次') : T('撤销改动')) }
+/** 放回去。只放在改动那一行，别处不再放。有跑命令期间变的文件时先让你选，免得把你自己改的也换掉 */
+function undo(c, z) {
+  const b = c.back; if (b?.job !== z.job || c.run) return null
+  const on = S.menu === 'undo', go = (own) => () => { S.menu = null; post({ c: 'undo', id: c.id, own }); draw() }, mi = (t, x, own) => h('button', { class: 'mi', onclick: go(own) }, h('span', null, t, h('small', null, x)))
+  const open = (e) => { if (on) S.menu = null; else { const r = e.currentTarget.getBoundingClientRect(), up = r.top > innerHeight / 2; S.menu = 'undo'; S.at = { right: innerWidth - r.right, ...(up ? { bottom: innerHeight - r.top + 6 } : { top: r.bottom + 6 }) } } draw() }
+  return h('div', { class: 'pw' }, h('button', { class: 'ib', 'aria-label': T('撤销改动'), title: T('撤销改动'), 'aria-expanded': b.by ? String(on) : undefined, onclick: b.by ? open : go(false) }, ic('rev', 16)),
+    on ? h('div', { class: 'pm und', style: Object.entries(S.at).map(([k, v]) => `${k}:${Math.round(v)}px`).join(';') }, b.by < b.n ? mi(T('仅撤销 Agent 的改动'), T`${b.n - b.by} 个文件`, true) : null, mi(T('撤销全部'), T`包括运行命令期间变化的 ${listed(files(z.job).filter((f) => f.by))}，可能是你自己修改的`, false)) : null)
+}
 function box(c) {
   const q = S.draft[key()] ?? '', A = atts(), N = notes(), P = c && picking(c), wait = !!S.items.get(c?.id)?.at(-1)?.asks?.length, sk = skillOn(c), stop = c?.run && !q.trim() && !A.length && !N.length, now = c?.plug ? 'work' : (c ? c.perm : S.perm) ?? S.set.perm, vets = crew(c).some((a) => FREE.includes(a)), perm = PERM.find((p) => p[0] === (now === 'auto' && !vets ? 'work' : now)) ?? PERM[1], able1 = FREE.includes(crew(c)[0]) && !c?.run && !!(c || S.ws), ready = (q.trim() || A.length || N.length || sk) && (c ? !c.pack : S.ws), end = S.items.get(c?.id)?.at(-1)
   return h('div', { key: 'box', class: 'cw' + (c ? '' : ' nw') }, c ? null : [h('h1', { class: 'vh' }, T('新对话')), !S.ws ? null : h('div', { class: 'wsrow' }, menu('ws', [ic('folder', 16), nm(S.ws)], T('工作区'), [...S.set.ws.map((p) => [nm(p), S.miss.includes(p) ? T('找不到文件夹') : tilde(p), p === S.ws, () => { S.ws = p }]), [T('选择其他文件夹…'), '', false, () => post({ c: 'pick' })]]), treePick())], c && S.up ? h('button', { key: 'dw', class: 'ib dwn', 'aria-label': T('回到最新'), title: T('回到最新'), onclick: () => { S.up = false; draw() } }, ic('down')) : null, c ? dock(c) : null, h('form', { class: 'cp' + (S.over ? ' ov' : ''), onsubmit: (e) => { e.preventDefault(); go() } }, N.length ? noteList(N, (i) => { S.notes[key()] = N.filter((_, k) => k !== i); draw(); focus() }) : null, skillMenu(c), A.length || sk ? h('div', { class: 'at in' }, sk ? skillChip(sk, () => { delete S.skc[key()]; draw(); focus() }) : null, A.map((a, i) => h('span', { class: a.url ? 'pc' : 'fc', title: a.path ?? a.n }, a.url ? h('img', { src: a.url, alt: a.n }) : [ic('file', 16), h('span', null, a.n)], h('button', { type: 'button', 'aria-label': T('移除 ') + a.n, onclick: () => { S.att[key()] = A.filter((_, k) => k !== i); draw(); focus() } }, ic('x', 14))))) : null, h('label', { class: 'vh', for: 'sa' }, T('消息')),
-    h('textarea', { class: 'ta', id: 'sa', rows: 1, value: q, placeholder: N.length ? T('补充说明，或直接发送') : wait ? c.need === 'pick' ? T('也可以直接输入答案') : T('也可以直接输入你的要求') : c?.run ? T('补充说明') : end?.k === 'end' && !end.ok && c.tree ? T('说明需要修改的地方') : end?.k === 'end' && !end.ok ? T('回复“确认”，或说明需要修改的地方') : sk ? T('补充要求，或直接发送') : c ? able1 ? T('继续对话，输入 @ 切换 Agent，输入 / 使用技能') : T('继续对话，输入 @ 切换 Agent') : able1 ? T('描述任务，输入 @ 指定 Agent，输入 / 使用技能') : T('描述任务，输入 @ 指定 Agent'), oninput: (e) => { const v = S.draft[key()] = e.target.value; S.menu = /(^|[^\w])@$/.test(v) ? 'at' : S.menu === 'at' ? null : S.menu; slashed(v); draw() }, onkeydown: (e) => { if (slashKeys(e, c)) return; if (e.key === 'Backspace' && !e.target.value && sk && !e.isComposing) { delete S.skc[key()]; return draw() } if (e.key === 'Enter' && S.menu === 'at' && !e.isComposing) { e.preventDefault(); return mention(names(crew(c))[0]) } if (e.key === 'Enter' && !e.shiftKey && (S.set.send !== 'cmd' || e.metaKey) && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (e.target.value.trim() || A.length || N.length || sk) go(); else if (P?.k.a[P.k.i].length && !P.k.sent) picked1(c, P.k.a[P.k.i]) } const o = !e.target.value && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && /^[1-9]$/.test(e.key) && P?.q.l[e.key - 1]; if (o) { e.preventDefault(); choose(c, o.t) } } }),
+    h('textarea', { class: 'ta', id: 'sa', rows: 1, value: q, placeholder: N.length ? T('补充说明，或直接发送') : wait ? c.need === 'pick' ? T('也可以直接输入答案') : T('也可以直接输入你的要求') : c?.run ? T('补充说明') : end?.plug && !end.ok ? T('说明需要修改的地方') : sk ? T('补充要求，或直接发送') : c ? able1 ? T('继续对话，输入 @ 切换 Agent，输入 / 使用技能') : T('继续对话，输入 @ 切换 Agent') : able1 ? T('描述任务，输入 @ 指定 Agent，输入 / 使用技能') : T('描述任务，输入 @ 指定 Agent'), oninput: (e) => { const v = S.draft[key()] = e.target.value; S.menu = /(^|[^\w])@$/.test(v) ? 'at' : S.menu === 'at' ? null : S.menu; slashed(v); draw() }, onkeydown: (e) => { if (slashKeys(e, c)) return; if (e.key === 'Backspace' && !e.target.value && sk && !e.isComposing) { delete S.skc[key()]; return draw() } if (e.key === 'Enter' && S.menu === 'at' && !e.isComposing) { e.preventDefault(); return mention(names(crew(c))[0]) } if (e.key === 'Enter' && !e.shiftKey && (S.set.send !== 'cmd' || e.metaKey) && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (e.target.value.trim() || A.length || N.length || sk) go(); else if (P?.k.a[P.k.i].length && !e.repeat) picked1(c, P.k.a[P.k.i]) } const o = !e.target.value && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && /^[1-9]$/.test(e.key) && P?.q.l[e.key - 1]; if (o) { e.preventDefault(); choose(c, o.t) } } }),
     h('div', { class: 'bar' }, h('button', { type: 'button', class: 'addb', 'aria-label': T('添加文件或图片'), title: T('添加文件或图片'), onclick: addFiles }, ic('plus')),
-      menu('perm', [ic('shield', 16), perm[1]], T('权限'), PERM.filter(([k]) => k !== 'auto' || vets).map(([k, t, x]) => [t, x, k === perm[0], () => c ? post({ c: 'perm', id: c.id, perm: k }) : S.perm = k]), perm[0] === 'free' ? ' w' : '', c?.plug || c?.run, c?.yes?.length ? h('div', { class: 'ys' }, h('small', null, T('本次对话始终允许')), c.yes.map((k) => h('button', { type: 'button', class: 'fc', title: T('点击移除，之后会重新询问'), 'aria-label': T`移除 ${k}`, onclick: () => post({ c: 'asks', id: c.id, k }) }, h('span', null, k), ic('x', 14)))) : null),
-      h('div', { class: 'gr' }, whoMenu(c, crew(c)),
-        h('button', { type: 'submit', title: c?.pack ? T('压缩完成后可发送') : undefined, class: 'go' + (stop || ready ? '' : ' off'), 'aria-label': stop ? T('停止') : T('发送') }, stop ? h('i', { class: 'sq' }) : ic('up'))))), hints(c), c ? null : pending())
+      menu('perm', [ic(perm[3], 16), perm[1]], T`权限：${perm[1]}`, PERM.filter(([k]) => k !== 'auto' || vets).map(([k, t, x, i]) => [t, x, k === perm[0], () => c ? post({ c: 'perm', id: c.id, perm: k }) : S.perm = k, false, i]), '', c?.plug || c?.run, c?.yes?.length ? h('div', { class: 'ys' }, h('small', null, T('本次对话始终允许')), c.yes.map((k) => h('button', { type: 'button', class: 'fc', title: T('点击移除，之后会重新询问'), 'aria-label': T`移除 ${k}`, onclick: () => post({ c: 'asks', id: c.id, k }) }, h('span', null, k), ic('x', 14)))) : null),
+      c ? null : repChip(q), h('div', { class: 'gr' }, whoMenu(c, crew(c)),
+        h('button', { type: 'submit', title: c?.pack ? T('压缩完成后可发送') : undefined, class: 'go' + (stop || ready ? '' : ' off'), 'aria-label': stop ? T('停止') : T('发送') }, stop ? h('i', { class: 'sq' }) : ic('up'))))), hints(c), c ? null : waitLine(!!q.trim()))
 }
 
 /** 还在的改动，放回去的不算 */
 const still = (z) => (z.files ?? []).filter((f) => !z.off?.includes(f.p))
 /** 还有改动的那几件事，早的在前 */
 const jobs = () => [...new Set((S.items.get(chat()?.id) ?? []).filter((z) => still(z).length).map((z) => z.job))]
-/** 改过的文件，同一个合在一起。给了 job 就只看那件事的 */
-const files = (job) => { const out = new Map(); for (const z of S.items.get(chat()?.id) ?? []) if (!job || z.job === job) for (const f of still(z)) { const o = out.get(f.p); if (o) { o.add += f.add; o.del += f.del; o.gone = f.gone; o.by = o.by && f.by; o.bin = f.bin; o.h = [...o.h, ['@', ''], ...f.h] } else out.set(f.p, { ...f }) } return [...out.values()].reverse() }
+/** 改过的文件，一个文件一条，只写动手前和最后的差别。给了 job 就只看那件事的。算一次就记着 */
+const NETS = new Map()
+function files(job) {
+  const c = chat(), l = (S.items.get(c?.id) ?? []).flatMap((z) => z.k === 'ag' && (!job || z.job === job) ? still(z) : []), k = `${c?.id}|${job ?? ''}`, m = NETS.get(k); if (m?.l.length === l.length && l.every((f, i) => f === m.l[i])) return [...m.v]
+  for (const x of NETS.keys()) if (!x.startsWith(c?.id + '|')) NETS.delete(x); const v = net(l); NETS.set(k, { l, v }); return [...v]
+}
 
 /** 还不能用的 Agent，在新对话页说一句 */
 function agentRow(a, row, first) { const g = S.agents[a], b = (t, c) => btn(t, () => post({ c, a }), first ? 'pr' : ''); return row(logo(a, 18), WHO[a], !g.found ? T('未安装，点“安装”后在终端中完成') : g.login === false ? T('未登录，点“登录”后在终端中完成') : T('使用按量计费的密钥，请改用会员账号'), !g.found ? b(T('安装'), 'install') : b(g.login === false ? T('登录') : T('更换账号'), 'login')) }
@@ -196,16 +196,18 @@ function agentRow(a, row, first) { const g = S.agents[a], b = (t, c) => btn(t, (
 function mend(a) { const g = S.agents[a], u = g.up, p = u.bad[0], q = S.plugs.find((x) => x.id === p.id); post({ c: 'plug', do: 'fix', p: p.id, why: `${WHO[a]} 出了新版 ${u.v}，试的时候${p.why}。现在的 ${g.version} 里是好的，改完两个版本都要能用` }); if (q?.chat) open(q.chat) }
 
 /* 做 */
-const focus = (id = 'sa') => { if (id === 'sa') document.getElementById(id)?.focus(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = document.getElementById(id); e?.focus(); if (id === 'nm') e?.select() })) }
+/** 点到别处才算写完。只是切到别的应用时，光标还在这一格，不收 */
+const blurOut = (f) => (e) => { if (document.activeElement !== e.target) f() }
+let aim = 0 // 只有最后一次说的算，免得先说的后来又把光标抢走
+const focus = (id = 'sa') => { const n = ++aim; if (id === 'sa') document.getElementById(id)?.focus(); requestAnimationFrame(() => requestAnimationFrame(() => { if (n !== aim) return; const e = document.getElementById(id); e?.focus(); if (id === 'nm') e?.select() })) }
 /** 换到别的页面，盖在上面的都收起来 */
 const leave = () => { S.note = S.hit = S.menu = S.name = S.find = S.big = S.edit = S.dlg = null; S.sure = false; S.file = false; if (narrow()) S.side = false; draw() }
-function fresh(ws) { const w = ws ?? chat()?.ws; if (w && S.set.ws.includes(w)) S.ws = w; S.v = 'new'; S.perm = S.tree = null; S.looks.clear(); leave(); focus() }
+function fresh(ws) { const w = ws ?? chat()?.ws; if (w && S.set.ws.includes(w)) S.ws = w; S.v = 'new'; S.perm = S.tree = null; for (const l of S.looks.values()) l.old = 1; leave(); focus() } // 先用上次查到的，同时再查一遍，免得按钮每次都闪一下
 /** 马上画出来、马上能打字，不等下一帧，免得头一个字落到后面的输入框里 */
-function search() { S.find = { q: '', l: [], i: 0 }; post({ c: 'space' }); S.menu = S.big = S.edit = S.dlg = null; paint(); document.getElementById('fq')?.focus() }
+function search() { S.find = { q: '', l: [], i: 0 }; post({ c: 'space' }); S.side = true; S.menu = S.big = S.edit = S.dlg = null; paint(); document.getElementById('fq')?.focus() }
 /** 左侧看到的第几段 */
-const nth = (n) => { const c = groups().flatMap((g) => g.shut ? [] : g.on)[n]; if (c) open(c.id) }
-function open(id) { S.v = 'talk'; S.cur = id; S.pl = chat()?.plug ?? S.pl; S.up = false; S.no = S.old = null; S.was = false; S.vp = null; S.tab = 'diff'; S.span = 'job'; S.fold = {}; S.new.delete(id); post({ c: 'open', id }); leave(); focus() }
-function wrong(z) { S.no = S.no === z.id ? null : z.id; if (S.W < 1080) S.file = false; draw(); focus() }
+const nth = (n) => { const c = seen1(groups())[n]; if (c) open(c.id) }
+function open(id) { S.v = 'talk'; S.cur = id; S.pl = chat()?.plug ?? S.pl; S.up = false; S.was = false; S.vp = S.job = null; S.tab = 'diff'; S.span = 'job'; S.fold = {}; S.new.delete(id); post({ c: 'open', id }); leave(); focus() }
 async function go() {
   if (S.busy) await S.busy
   const c = chat(), A = atts(), N = notes(), P = c && !A.length && !N.length && picking(c); let q = (S.draft[key()] ?? '').trim(), sk = skillOn(c); if (c?.pack) return
@@ -213,7 +215,8 @@ async function go() {
   const by = sk ? undefined : spelled(q, c); if (by) { sk = by.n; q = by.x }
   if (!q && !A.length && !N.length && !sk) { if (c?.run) post({ c: 'stop', id: c.id }); return }
   if (!c && !S.ws) { S.menu = null; return post({ c: 'pick' }) }
-  const list = crew(c); S.draft[key()] = ''; delete S.skc[key()]; S.att[key()] = []; delete S.notes[key()]; S.note = null; delete S.pin[key()]; S.mine = true; post({ c: 'send', id: c?.id, ws: S.ws, tree: c || S.tree !== S.ws ? undefined : { from: S.from }, text: q, skill: sk, notes: N.length ? N : undefined, perm: c ? undefined : S.perm ?? S.set.perm, to: list[0], team: list.length > 1 ? list : undefined, att: A.map((a) => a.path ? { path: a.path } : { n: a.n, type: a.url.slice(5, a.url.indexOf(';')), data: a.url.slice(a.url.indexOf(',') + 1) }) }); if (!c) S.perm = S.tree = null; draw()
+  if (!c && S.rep && every(q)) return repSend(q)
+  const list = crew(c); S.draft[key()] = ''; delete S.skc[key()]; S.att[key()] = []; delete S.notes[key()]; S.note = null; delete S.pin[key()]; S.mine = true; S.job = null; post({ c: 'send', id: c?.id, ws: S.ws, tree: c || S.tree !== S.ws ? undefined : { from: S.from }, text: q, skill: sk, notes: N.length ? N : undefined, perm: c ? undefined : S.perm ?? S.set.perm, to: list[0], team: list.length > 1 ? list : undefined, att: A.map((a) => a.path ? { path: a.path } : { n: a.n, type: a.url.slice(5, a.url.indexOf(';')), data: a.url.slice(a.url.indexOf(',') + 1) }) }); if (!c) S.perm = S.tree = null; draw()
 }
 /** 顶上没有系统标题栏，空的地方可以拖动窗口 */
 function drag(e) { if (e.button === 0 && !e.target.closest('button,input,.pw')) post({ c: e.detail === 2 ? 'zoom' : 'drag' }) }
@@ -238,14 +241,22 @@ function take(list, from) {
 }
 
 /* 听 */
+/** 翻到那段对话。是自动化任务的，就到那个任务 */
+const goTo = (id) => { if (S.chats.has(id)) return open(id); const x = (S.autos ?? []).find((y) => y.runs.some((r) => r.c === id)); if (x) autos(x.id) }
 window.moyyi = (m) => {
   switch (m.e) {
-    case 'all': { const first = !S.all; S.all = true; S.ver = m.v; if (speak(m.lang)) spoke(); S.set = m.set; S.agents = m.agents; S.plugs = m.plugs ?? []; S.goods = m.goods ?? []; S.miss = m.miss ?? []; S.chats = new Map(m.chats.map((c) => [c.id, c])); if (!S.set.ws.includes(S.ws)) S.ws = (first && S.set.ws.includes(m.here?.ws) ? m.here.ws : S.set.ws[0]) ?? null
-      if (first && m.here) { Object.assign(S.draft, m.here.draft); S.shut = m.here.shut ?? []; const id = S.go ?? m.here.id; if (S.chats.has(id)) open(id) } break }
-    case 'agents': S.agents = m.agents; askMods(FREE.filter((a) => !S.agents[a]?.mods && !S.noMods?.[a])); break
+    case 'all': { const first = !S.all; S.all = true; S.ver = m.v; if (speak(m.lang)) spoke(); S.set = m.set; S.agents = m.agents; S.plugs = m.plugs ?? []; S.goods = m.goods ?? []; S.miss = m.miss ?? []; S.chats = new Map(m.chats.filter((c) => !c.auto).map((c) => [c.id, c])); S.new = new Set([...S.chats.values()].filter((c) => c.new).map((c) => c.id)); S.ideas = m.ideas ?? []; autosGot(m.autos ?? []); if (!S.set.ws.includes(S.ws)) S.ws = (first && S.set.ws.includes(m.here?.ws) ? m.here.ws : S.set.ws[0]) ?? null
+      if (first && m.here) { Object.assign(S.draft, m.here.draft); S.shut = m.here.shut ?? []; const id = S.go ?? m.here.id; goTo(id) } break }
+    case 'agents': for (const a of FREE) { const o = S.agents[a], g = m.agents[a]; if (o?.found && g?.version !== o.version) toast1(T`${WHO[a]} 已换到版本 ${g.version}`); else if (S.lg?.[a] && g?.login) toast1(o?.found ? T`${WHO[a]} 已登录` : T`${WHO[a]} 已安装`) }
+      S.lg = null; S.agents = m.agents; askMods(FREE.filter((a) => !S.agents[a]?.mods && !S.noMods?.[a])); break
     case 'skills': if (m.l) S.sk = { l: m.l, lost: m.lost }; S.skb = !!m.busy; break
     case 'ctx': S.ctx.set(m.id, { ...S.ctx.get(m.id), [m.a]: m.ctx }); break
     case 'mods': (S.noMods ??= {})[m.a] = 1; break
+    case 'autos': autosGot(m.l, m.made); break
+    case 'auto': autosGot(S.autos.map((x) => x.id === m.x.id ? m.x : x)); break
+    case 'ran': (S.ran ??= {})[m.r] = m.f; break
+    case 'ideas': S.ideas = m.l; break
+    case 'from': { const c = S.chats.get(m.id); if (c) autoFrom(c, m.x); return }
     case 'plugs': S.plugs = m.plugs; S.goods = m.goods ?? []; if (S.v === 'page' && !paged()) { S.v = 'plugs'; S.kind = 'plug'; S.pl = S.pg } break
     // 刚加上的那个，右边就给你看它写到哪了
     case 'svc': svcGot(m); break
@@ -258,7 +269,7 @@ window.moyyi = (m) => {
     case 'picked': picked(m.path); break
     case 'tip': S.tips.push({ t: m.t, x: m.x, n: S.tn = (S.tn ?? 0) + 1 }); break
     // 你在看别的时它做完了，左侧点一个小点
-    case 'chat': if (S.v === 'space' && S.chats.get(m.chat.id)?.run && !m.chat.run) post({ c: 'space' }); if (S.chats.get(m.chat.id)?.run && !m.chat.run && !(S.v === 'talk' && S.cur === m.chat.id)) S.new.add(m.chat.id); S.chats.set(m.chat.id, m.chat); break
+    case 'chat': { const c = m.chat, was = S.chats.get(c.id); if (c.auto) return; if (S.v === 'space' && was?.run && !c.run) post({ c: 'space' }); if (!c.new) S.new.delete(c.id); else if (S.v === 'talk' && S.cur === c.id && was?.run) post({ c: 'seen', id: c.id, on: true }); else S.new.add(c.id); S.chats.set(c.id, c); break }
     case 'space': case 'peek': spaceGot(m); break
     case 'found': if (S.find?.q === m.q) { S.find.l = m.list; S.find.done = m.q } break
     case 'made': S.items.set(m.id, []); S.shut = S.shut.filter((p) => p !== S.ws); S.v = 'talk'; S.cur = m.id; S.up = false; focus(); break
@@ -277,24 +288,24 @@ window.moyyi = (m) => {
     case 'new': return fresh()
     case 'set': return settings()
     // 菜单栏和系统通知过来的
-    case 'go': if (!S.all) S.go = m.id; else if (S.chats.has(m.id)) open(m.id); return // 点通知才把 Moyyi 打开的，等对话都拿到了再翻过去
+    case 'go': if (!S.all) S.go = m.id; else goTo(m.id); return // 点通知才把 Moyyi 打开的，等对话都拿到了再翻过去
     case 'find': if (!S.find) return search(); S.find = null; focus(); break
     case 'side': S.side = !S.side; break
     case 'back': if (S.v === 'set') enter(true); break // 从终端回来，看看登录好了没有
     case 'links': case 'link': wired(m); break
-    case 'diff': if (S.file) S.file = false; else if (chat() && hasPanel()) return reveal('diff'); break
+    case 'diff': if (S.file) S.file = false; else if (chat() && hasPanel()) return reveal('diff', null); break
     case 'stop': if (chat()?.run) post({ c: 'stop', id: S.cur }); return
     default: return
   }
   draw()
 }
 addEventListener('resize', () => { const was = narrow(); S.W = innerWidth; if (was !== narrow()) S.side = !narrow(); draw() })
-addEventListener('pointerdown', (e) => { if (S.menu && !e.target.closest('.pw')) { S.menu = null; draw() } })
+addEventListener('pointerdown', (e) => { if (S.menu && !e.target.closest('.pw,.pm')) { S.menu = null; draw() } })
 addEventListener('keydown', (e) => {
   if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); return nth(e.key - 1) }
   if (S.v === 'space' && SP.on && !S.find && !S.edit && !S.dlg && !S.menu && !e.metaKey && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return step1(e.key === 'ArrowLeft' ? -1 : 1) }
   // 一次收一层：大图、找对话、编辑工作区、菜单、改动
-  if (e.key !== 'Escape' || e.isComposing) return; if (S.big) S.big = null; else if (S.find) { S.find = null; focus() } else if (S.edit) return unedit(); else if (S.dlg) S.dlg = null; else if (S.menu) S.menu = null; else if (S.note) S.note = null; else if (S.file) S.file = false; else if (S.v === 'space' && SP.on) return look(); else if (S.v === 'set') return unset(); else return; draw()
+  if (e.key !== 'Escape' || e.isComposing) return; if (S.big) S.big = null; else if (S.find) { S.find = null; focus() } else if (S.edit) return unedit(); else if (S.dlg) S.dlg = null; else if (S.menu) S.menu = null; else if (S.note) S.note = null; else if (S.file) S.file = false; else if (S.v === 'auto' && S.au) S.au = null; else if (S.v === 'space' && SP.on) return look(); else if (S.v === 'set') return unset(); else return; draw()
 })
 addEventListener('paste', (e) => { const l = [...e.clipboardData.files]; if (l.length && !e.clipboardData.types.includes('text/html')) { e.preventDefault(); take(l, 'paste') } })
 const over = (on) => { if (S.over !== on) { S.over = on; draw() } }

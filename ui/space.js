@@ -1,6 +1,5 @@
 'use strict'
 /* 空间：各段对话做出来的图片、网页、文档，自动收在这里。东西都还在你的文件夹里 */
-Object.assign(I, { stack: '<rect x="2.500" y="7.200" width="13" height="8" rx="2"/><path d="M4.300 4.700h9.400M6.300 2.300h5.400"/>' })
 const SP = { l: null, k: '', q: '', on: null, off: null, more: {}, n: 60, see: new Map() }
 const KINDS = tt(() => ({ pic: T('图片##类型'), page: T('网页##类型'), doc: T('文档'), av: T('影音') })), FEW = 8 // 一件事做出一大堆时，先露出几个
 const nameOf = (x) => x.n || base(x.p), seeing = () => SP.on && SP.l?.find((x) => x.p === SP.on)

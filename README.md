@@ -40,4 +40,4 @@ npm test         # 核心测试：真的 claude 和 codex 程序 + 假模型，�
 
 ## 许可
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](LICENSE)。界面图标取自 [Lucide](https://lucide.dev)（ISC，部分来自 Feather，MIT），许可写在 `ui/icons.js` 开头。

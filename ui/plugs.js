@@ -1,12 +1,12 @@
 'use strict'
 /* 插件页：左边列着，右边是点开的那个。后半截是插件自己带的那一页 */
-const WHEN = tt(() => ({ before: T('Agent 修改文件或运行命令之前'), after: T('每轮对话结束后'), minute: T('每分钟检查一次'), page: T('打开插件页面时'), tools: T('对话中由 Agent 调用') }))
+const WHEN = tt(() => ({ before: T('Agent 修改文件或运行命令之前'), after: T('每轮对话结束后'), minute: T('每分钟检查一次'), ideas: T('每天第一次打开 Moyyi 时'), page: T('打开插件页面时'), tools: T('对话中由 Agent 调用') }))
 const EX = tt(() => [[T('推送代码之前先向我确认'), 'before'], [T('等待我超过 10 分钟时发送提醒'), 'minute'], [T('用一个页面列出每次修改的文件'), 'page']]), LOTS = 6 // 多到这个数才有搜索
 /** 打开插件页。给了 id 就点开那个，'+' 是要加一个 */
 function plugs(id) { S.v = 'plugs'; if (id) S.kind = 'plug'; if (S.kind === 'skill') askSkills(); if (!id && narrow()) S.skl = S.pl = null; if (id && id !== '+') S.pl = id; S.kept0 = null; leave(); if (id === '+') { S.dlg = { k: 'add' }; draw(); focus('pi') } }
 const paged = (id = S.pg) => S.plugs.find((p) => p.id === id && p.on && p.pg)
 /** 图标：自己带了就用自己的，没有就看它什么时候运行来挑 */
-const FACE = { before: 'guard', minute: 'time', page: 'page' }, mark = (p, w = 18) => p.ic ? h('svg', { width: w, height: w, viewBox: '0 0 18 18', 'aria-hidden': 'true' }, h('path', { d: p.ic })) : ic(FACE[Object.keys(FACE).find((k) => k === 'page' ? p.pg : p.hooks?.includes(k))] ?? 'ext', w)
+const FACE = { before: 'shield', minute: 'time', page: 'page' }, STOCK = { ideas: 'idea', apps: 'apps', secrets: 'key', prompts: 'mark' }, mark = (p, w = 18) => STOCK[p.from ?? p.k] ? ic(STOCK[p.from ?? p.k], w) : p.ic ? h('svg', { width: w, height: w, viewBox: '0 0 18 18', 'aria-hidden': 'true' }, h('path', { d: p.ic })) : ic(FACE[Object.keys(FACE).find((k) => k === 'page' ? p.pg : p.hooks?.includes(k))] ?? 'ext', w)
 const size = (b) => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : `${(b / 1e6).toFixed(1)} MB`
 
 /** 几月几号，今天和昨天的带上几点 */
@@ -53,11 +53,12 @@ function detail(p) {
     first ? h('div', { class: 'gc' }, hooked(p.hooks).map((x) => fact(T('运行时机'), x)), fact(T('网络访问'), p.net ? T('允许') : T('不允许')), k ? fact(T('保存的数据'), k.n ? T`${k.n} 个文件，${size(k.b)}` : k.s ? T('仅有插件状态') : T('无'), k.n || k.s ? icb('folder', T('在访达中显示'), () => post({ c: 'show', path: k.dir })) : null) : null, c ? fact(T('编写者'), T`${WHO[fixer(p)]}，${when1(p.at)}`, icb('chat', T('查看对话'), () => open(c.id))) : null) : null]
 }
 /** 确认一下再做的小窗 */
-const askBox = (box, t, x, yes, f, shut) => box(t, () => { shut(); f() }, h('p', null, x), h('div', { class: 'bs b2' }, h('button', { type: 'button', id: 'no', class: 'bt', onclick: shut }, T('取消')), h('button', { class: 'bt dg3' }, yes)))
+const askBox = (box, t, x, yes, f, shut, k = 'dg3') => box(t, () => { shut(); f() }, h('p', null, x), h('div', { class: 'bs b2' }, h('button', { type: 'button', id: 'no', class: 'bt', onclick: shut }, T('取消')), h('button', { class: 'bt ' + k }, yes)))
 /** 盖在上面的小窗：添加，或者确认删除 */
 function dialog() {
   const d = S.dlg, p = S.plugs.find((x) => x.id === d.p), shut = () => { S.dlg = null; draw() }; if (d.k === 'del' && !p) return null
   const box = (t, f, ...x) => h('div', { key: 'dl', class: 'fd', onpointerdown: (e) => { if (e.target === e.currentTarget) shut() } }, h('form', { class: 'fb ed xd', role: 'dialog', 'aria-modal': 'true', 'aria-label': t, onsubmit: (e) => { e.preventDefault(); f() } }, h('div', { class: 'xt' }, h('h2', null, t), h('button', { type: 'button', class: 'ib', 'aria-label': T('关闭'), title: T('关闭'), onclick: shut }, ic('x'))), x))
+  if (d.k === 'arcrun') { const c = S.chats.get(d.id); return askBox(box, T('停止并归档？'), T`“${c.t}”还在运行，归档前会先停止。已修改的文件会保留，取消归档后可以继续对话。`, T('停止并归档'), () => { post({ c: 'stop', id: c.id }); c.run = false; arc(c, true) }, shut, 'pr') }
   if (d.k === 'wadd') return wireAdd(box, d); if (d.k === 'wire') return wireInfo(box, d, shut); if (d.k === 'svc') return svcDlg(box, d); if (d.k === 'svdel') return svcDel(box, d, shut)
   if (d.k === 'del') return askBox(box, T`删除“${C(p.t)}”？`, S.chats.has(p.chat) ? T('插件和它保存的数据会移到废纸篓，编写它的对话会一起删除。') : T('插件和它保存的数据会移到废纸篓。'), T('删除'), () => { S.pl = null; post({ c: 'plug', do: 'del', p: p.id }) }, shut)
   const none = !FREE.some(ready), by = S.by ?? (!ready(S.set.to) ? FREE.find(ready) : S.set.to) ?? FREE[0], t = (S.want ?? '').trim()
