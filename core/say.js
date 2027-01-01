@@ -18,6 +18,8 @@ export const PLUG = '<plugin>\n你在给用户写一个 Moyyi 插件，也就是
 /** 在工作树里做时带上的话 */
 export const TREE = (t) => `<worktree>\n当前目录是一个 git 工作树，在分支 ${t.br} 上，从 ${t.from} 分出来，专门用来做这件事。只改这里的文件，不要动原来的项目文件夹。不用提交、合并或推送，用户确认后由 Moyyi 处理。没有提交的改动和 .gitignore 挡住的文件（比如 node_modules、.env）不在这里，需要时照项目的方式重新安装。\n</worktree>`
 /** 插件拦下一步时，对 Agent 说的话 */
+/** 自动化任务运行时带上的说明。was 是上一次的时间和结果 */
+export const AUTO = (was) => `<automation>\n这是用户建好的自动化任务，到时间自动运行，现在没有人在看。不要提问，也不要等回复；拿不准的地方选最稳妥的做法，在最后说明。第一句直接写结果。${was ? `\n上一次运行是 ${new Date(was.at).toLocaleString('sv').slice(0, 16)}，结果：${was.x}` : ''}\n</automation>`
 export const HELD = (t, why) => `用户的插件“${t}”拦下了这一步：${why}\n这是用户自己定的规矩，不是系统故障。不要用别的办法做同一件事；跳过这一步，需要的话问他想怎么做。`
 
 /** 接力的规矩，点了两个以上的名字才会带上 */

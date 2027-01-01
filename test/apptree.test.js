@@ -20,7 +20,7 @@ else { const s = JSON.parse(fs.readFileSync(d + '/state.json')); console.log(JSO
 
 describe('对话里的工作树', { concurrency: 4 }, () => {
   it('新对话在工作树里做，撤销、恢复、合并都对；当前文件夹先不变', async ({ app, ws, talk, done, until }) => {
-    repo(ws); const c = await done(await talk('补丁：hero.css=.a{}\n', tree)); assert.match(c.tree.br, /^moyyi\//); assert.ok(existsSync(join(c.tree.dir, 'hero.css'))); assert.ok(!existsSync(join(ws, 'hero.css'))); assert.equal(sh(ws, 'status', '--porcelain'), ''); assert.match(no(c)[0], /^新建工作树 moyyi\/.*，起始分支 main$/); assert.equal(c.items.at(-1).k, 'end')
+    repo(ws); const c = await done(await talk('补丁：hero.css=.a{}\n', tree)); assert.match(c.tree.br, /^moyyi\//); assert.ok(existsSync(join(c.tree.dir, 'hero.css'))); assert.ok(!existsSync(join(ws, 'hero.css'))); assert.equal(sh(ws, 'status', '--porcelain'), ''); assert.match(no(c)[0], /^新建工作树 moyyi\/.*，起始分支 main$/); assert.equal(c.items.at(-1).k, 'ag')
     await until(() => c.tree.n === 1); app.undo(c); assert.ok(!existsSync(join(c.tree.dir, 'hero.css'))); app.redo(c); assert.ok(existsSync(join(c.tree.dir, 'hero.css')))
     await app.do({ c: 'tree', do: 'merge', id: c.id }); assert.ok(existsSync(join(ws, 'hero.css'))); assert.equal(no(c).at(-1), '已合并到 main'); assert.equal(c.tree.n, 0); assert.equal(app.brief(c).wait, false); assert.equal(sh(ws, 'status', '--porcelain'), '')
   })

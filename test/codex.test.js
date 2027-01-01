@@ -6,8 +6,8 @@ import { unmark } from '../core/say.js'
 import { cx, it, running, who } from './kit.js'
 
 test.describe('跟 Codex 说话', { concurrency: 4 }, () => {
-  it('改文件：过程、改动、待确认', async ({ ws, talk, done, last, said }) => {
-    const c = await done(await talk(...cx('帮我修好首屏，谢谢'))), z = last(c); assert.equal(z.a, 'codex'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['find', 'edit']); assert.deepEqual(z.files.map((f) => [f.p, f.add, f.by]), [['hero.css', 3, undefined]]); assert.ok(existsSync(join(ws, 'hero.css'))); assert.equal(c.items.at(-1).k, 'end')
+  it('改文件：过程、改动', async ({ ws, talk, done, last, said }) => {
+    const c = await done(await talk(...cx('帮我修好首屏，谢谢'))), z = last(c); assert.equal(z.a, 'codex'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['find', 'edit']); assert.deepEqual(z.files.map((f) => [f.p, f.add, f.by]), [['hero.css', 3, undefined]]); assert.ok(existsSync(join(ws, 'hero.css'))); assert.equal(c.items.at(-1).k, 'ag')
   })
   it('写给它自己看的标记，不露给你', async ({ talk, done, last }) => {
     const c = await done(await talk(...cx('照说：' + JSON.stringify('::browser-complete{title="预览不可用"}')))), z = last(c); assert.deepEqual(z.parts.filter((p) => !p.kind).map((p) => p.x), ['看完了。']); assert.ok(z.parts.some((p) => p.kind))

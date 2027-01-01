@@ -44,9 +44,9 @@ test.describe('跟 Harness 说话', { concurrency: 4 }, () => {
     const d = await done(await talk(...hs(use('chats_look', { find: 'pnpm' }), { perm: 'view' }))); assert.match(last(d).parts.find((p) => p.app)?.out ?? '', /Claude Code，对话/); assert.ok(!seen().at(-1).tools.some((t) => /memory_add/.test(t)), '仅可查看时不给会改的')
     app.memory.tools(ws)[1].run({ items: ['按钮高 32'] }); await done(await talk('接着', { id: c.id, to: 'harness' })); assert.match(JSON.stringify(seen().at(-1)), /按钮高 32/, '接着旧对话也看得到新记的')
   })
-  it('改文件：过程、改动、待确认、请求次数', async ({ ws, talk, done, last, said }) => {
+  it('改文件：过程、改动、请求次数', async ({ ws, talk, done, last, said }) => {
     const c = await done(await talk(...hs('帮我修好首屏', { perm: 'free' }))), z = last(c); assert.equal(z.err, undefined); assert.equal(z.a, 'harness'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['run', 'edit'])
-    assert.ok(existsSync(join(ws, 'hero.css'))); assert.deepEqual(z.files.map((f) => [f.p, f.made, f.add]), [['hero.css', 1, 3]]); assert.equal(c.items.at(-1).k, 'end'); assert.deepEqual(z.use, { n: 3, max: 8 }); assert.equal(c.who.harness.model, 'fake-harness')
+    assert.ok(existsSync(join(ws, 'hero.css'))); assert.deepEqual(z.files.map((f) => [f.p, f.made, f.add]), [['hero.css', 1, 3]]); assert.equal(c.items.at(-1).k, 'ag'); assert.deepEqual(z.use, { n: 3, max: 8 }); assert.equal(c.who.harness.model, 'fake-harness')
   })
   it('在工作树里做，合并后才到当前文件夹', async ({ app, ws, talk, done }) => { for (const g of [['init', '-q', '-b', 'main'], ['config', 'user.name', 't'], ['config', 'user.email', 't@example.com'], ['config', 'commit.gpgsign', 'false'], ['add', '-A'], ['commit', '-qm', '开始']]) execFileSync('git', g, { cwd: ws }); const c = await done(await talk(...hs('补丁：a.css=x', { tree: { from: 'main' } }))); assert.ok(existsSync(join(c.tree.dir, 'a.css'))); assert.ok(!existsSync(join(ws, 'a.css'))); await app.do({ c: 'tree', do: 'merge', id: c.id }); assert.ok(existsSync(join(ws, 'a.css'))) })
   it('撤销它的改动', async ({ app, ws, talk, done }) => { const c = await done(await talk(...hs('补丁：a.css=x'))); assert.ok(existsSync(join(ws, 'a.css'))); await app.do({ c: 'undo', id: c.id }); assert.ok(!existsSync(join(ws, 'a.css'))) })

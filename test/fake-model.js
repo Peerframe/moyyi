@@ -6,12 +6,13 @@ const GOOD = "export async function before(step, moyyi) { moyyi.state.n = (moyyi
 /** 按用户说的话决定下一步。n 是这一轮已经用过几次工具。 */
 export function plan(whole, n, all, ws, cfg, who) {
   // 接力时你的话前后会带上规矩和前情，这里只看真正要做的那句
-  const relay = /<relay>/.test(whole), said = whole.replace(/<(relay|plugin|project-memory)>[\s\S]*?<\/\1>/g, '').replace(/^[\s\S]*<\/earlier>/, '').trim()
+  const relay = /<relay>/.test(whole), said = whole.replace(/<(relay|plugin|project-memory|automation)>[\s\S]*?<\/\1>/g, '').replace(/^[\s\S]*<\/earlier>/, '').trim()
   const sh = (command, say = '') => ({ say, tool: ['Bash', { command, description: '测试' }] })
   const write = (file_path, content, say = '') => ({ say, tool: ['Write', { file_path, content }] })
   if (/<plugin>/.test(whole) && /一页/.test(all)) return [write('index.mjs', "export const about = '记下改过几个文件。'\nexport async function after(t, m) { m.state.n = (m.state.n ?? 0) + t.files.length }\nexport async function page(a, m) { return m.state.n ?? 0 }\n"), write('page.html', '<title>改了几个</title><p>一共 <b id=n></b> 个</p><script>moyyi.onchange = async () => { n.textContent = await moyyi.ask() }; moyyi.onchange()</script>')][n] ?? { say: '写好了。' }
   if (/<plugin>/.test(whole)) return n ? { say: '写好了：改文件前记一次数。' } : write('index.mjs', /改不好/.test(all) ? BAD + '// ' + all.length + '\n' : /先写坏/.test(said) ? BAD : GOOD, '我来写。')
   if (said.startsWith('工具：')) { const [, k, a] = /^工具：(\S+) (.*)$/m.exec(said); return n ? { say: '好了。' } : { tool: ['Mcp', 'moyyi__' + k, JSON.parse(a)] } }
+  if (/<recent>/.test(said)) return { say: '找到一条：\n[{"name":"汇总改动","when":"每周五下午 4 点","task":"汇总这周的改动","why":"最近三个周五都做过"},{"name":"看不懂时间","when":"有空的时候","task":"随便","why":"没有"}]' }
   if (said.includes('外接工具')) return n ? { say: '用过了。' } : { tool: ['Mcp', 't__poke'] }
   if (said.startsWith('补丁：')) { const [p, t] = said.slice(3).trim().split('='); return n ? { say: '改完了。' } : write(p, t + '\n') }
   if (said.startsWith('换掉：')) { const [p, t] = said.slice(3).trim().split('='); return [who === 'claude' && { tool: ['Read', { file_path: join(ws, p) }] }, { tool: ['Edit', { file_path: join(ws, p), old_string: '原来的样子', new_string: t }] }].filter(Boolean)[n] ?? { say: '换好了。' } }

@@ -25,7 +25,7 @@ export class Trees {
   /** 这个工作区能不能用工作树：{ ok, no, head, list, dirty } */
   async look(ws) {
     if (!there(ws)) return { no: '找不到文件夹' }
-    if (await this.one(ws, 'rev-parse', '--is-inside-work-tree') !== 'true') return { no: '此文件夹不是 git 项目' }
+    if (await this.one(ws, 'rev-parse', '--is-inside-work-tree') !== 'true') return { no: '此文件夹不是 git 项目', nogit: 1 }
     const [refs, head, left] = await Promise.all([this.one(ws, 'for-each-ref', '--sort=-committerdate', '--format=%(refname:lstrip=2)', 'refs/heads'), this.one(ws, 'symbolic-ref', '-q', '--short', 'HEAD'), this.git(ws, 'status', '--porcelain', '-z', '--no-renames')]), all = refs.split('\n').filter(Boolean)
     if (!all.length) return { no: '此项目还没有提交' }
     const now = all.includes(head) ? head : all.find((b) => /^(main|master)$/.test(b)) ?? all[0]

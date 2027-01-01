@@ -6,11 +6,11 @@ import { title } from '../core/app.js'
 import { it, running } from './kit.js'
 
 test.describe('跟 Claude Code 说话', { concurrency: 4 }, () => {
-  it('改文件：过程、改动、待确认', async ({ app, ws, talk, done, last, said }) => {
+  it('改文件：过程、改动', async ({ app, ws, talk, done, last, said }) => {
     const c = await done(await talk('帮我修好首屏，谢谢')), z = last(c)
     assert.equal(c.t, '帮我修好首屏'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['run', 'edit'])
     assert.equal(z.files[0].p, 'hero.css'); assert.equal(z.files[0].add, 3); assert.ok(existsSync(join(ws, 'hero.css'))); assert.equal(z.asks.length, 0); assert.equal(z.live, false)
-    assert.equal(z.files[0].by, undefined); assert.equal(c.items.at(-1).k, 'end'); assert.equal(app.brief(c).wait, true); await app.do({ c: 'fine', id: c.id }); assert.equal(app.brief(c).wait, false)
+    assert.equal(z.files[0].by, undefined); assert.equal(c.items.at(-1).k, 'ag'); assert.equal(app.brief(c).wait, false); assert.equal(app.brief(c).new, 1); await app.do({ c: 'open', id: c.id }); assert.equal(app.brief(c).new, undefined)
   })
   it('删东西先问，允许才删', async ({ app, ws, talk, done, ask }) => {
     const c = await talk('删掉 old'), a = await ask(c); assert.equal(a.t, '请求删除文件'); assert.equal(a.code, 'rm -rf ./old'); assert.ok(existsSync(join(ws, 'old'))); assert.equal(app.brief(c).wait, true)
@@ -63,7 +63,7 @@ test.describe('跟 Claude Code 说话', { concurrency: 4 }, () => {
     const c = await talk('慢慢来', { perm: 'free' }); await until(() => running(ws)); await app.do({ c: 'set', perm: 'view' }); assert.equal(app.brief(c).perm, 'free'); await app.do({ c: 'stop', id: c.id }); await done(c); assert.equal(app.brief(c).perm, 'free'); assert.equal((await done(await talk('你好'))).perm, undefined)
   })
   it('命令改的、删的文件也列进改动', async ({ app, talk, done, ask, last }) => {
-    const c = await done(await talk('跑：echo 新的 > README.md && cp README.md copy.md')), f = last(c).files; assert.deepEqual(f.map((x) => [x.p, x.add, x.del, x.by]), [['README.md', 1, 1, 1], ['copy.md', 1, 0, 1]]); assert.equal(c.items.at(-1).k, 'end')
+    const c = await done(await talk('跑：echo 新的 > README.md && cp README.md copy.md')), f = last(c).files; assert.deepEqual(f.map((x) => [x.p, x.add, x.del, x.by]), [['README.md', 1, 1, 1], ['copy.md', 1, 0, 1]]); assert.equal(c.items.at(-1).k, 'ag')
     const d = await talk('删掉 old', { id: c.id }), a = await ask(d); await app.do({ c: 'answer', id: c.id, ask: a.id, ok: true }); await done(c); assert.deepEqual(last(c).files.map((x) => [x.p, x.gone]), [['old/a.txt', 1]])
   })
   it('没跑命令时，你自己改的不算在它头上', async ({ ws, model, talk, done, last, until }) => { const c = await talk('你好'); await until(() => model.seen.length); writeFileSync(join(ws, 'mine.txt'), '我写的'); await done(c); assert.deepEqual(last(c).files, []); assert.equal(c.items.at(-1).k, 'ag') })

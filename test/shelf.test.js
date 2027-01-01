@@ -17,7 +17,7 @@ const fake = (state = {}) => ({ state }), ZH = /[\u3400-\u9fff]/
 const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd, stdio: 'pipe' }).toString()
 
 test('内置的都有名字、说明和图标，装得上，都不上网', async (t) => {
-  const P = shelf(t), goods = P.goods(); assert.deepEqual(goods.map((g) => [g.k, g.t]), [['apps', '应用'], ['prompts', '常用指令'], ['secrets', '密钥检查']])
+  const P = shelf(t), goods = P.goods(); assert.deepEqual(goods.map((g) => [g.k, g.t]), [['apps', '应用'], ['ideas', '每日思路'], ['prompts', '常用指令'], ['secrets', '密钥检查']])
   for (const g of goods) { assert.ok(g.x && g.ic, g.k); const p = await P.take(g.k); assert.equal(p.st, 'ok', `${g.k}：${p.why}`); assert.ok(p.on); assert.equal(p.x, g.x); assert.equal(p.t, g.t); assert.ok(!p.net, g.k) }
   const names = (await P.offer()).map((x) => x.n); assert.equal(new Set(names).size, names.length, '工具不重名'); assert.deepEqual((await P.offer(true)).map((x) => x.n).sort(), ['apps_look', 'prompts_look'], '仅可查看时只给只看的'); assert.deepEqual(P.goods(), [])
 })

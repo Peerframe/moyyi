@@ -36,6 +36,14 @@ export async function minute(info, moyyi) {
   info.running  // 正在做的：[{ chat, ws, agent, minutes }]
 }
 
+/** 想每天从最近的对话里找出值得定期做的事时才写。一天最多一次，会用掉一次会员额度；Agent 只看不改，建议显示在“新建自动化任务”里。 */
+export const ideas = {
+  /** 返回要问 Agent 的话，不返回就不问。info.chats 是最近两周的对话：[{ t, ws, said: [{ at, x }], files }]，info.autos 是已有任务的内容，info.lang 是 'zh' 或 'en' */
+  ask(info, moyyi) {},
+  /** 从回复里取出建议，最多 3 条：[{ name, when, task, why }]。when 写成“每周五下午 4 点”这样的说法 */
+  read(text, moyyi) { return [] },
+}
+
 /** 有 page.html 时才写。页面里调 moyyi.ask(x)，就会叫到这里，返回什么页面就拿到什么（要能变成 JSON）。最多 20 秒。
  *  试的时候会用 {} 叫一次，不能出错。 */
 export async function page(ask, moyyi) {}

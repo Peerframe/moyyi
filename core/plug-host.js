@@ -29,13 +29,19 @@ function shape(o) {
 const tool = (m, k) => { const t = m.tools; if (!t || !Object.hasOwn(t, k)) throw new Error(`没有 ${k} 这个工具`); return t[k] }
 
 const DO = {
-  load: async (m) => ({ hooks: [...HOOKS.filter((h) => typeof m[h] === 'function'), ...(Object.keys(m.tools ?? {}).length ? ['tools'] : [])], net: m.net === true, page: typeof m.page === 'function', about: typeof m.about === 'string' ? m.about.trim().slice(0, 300) : undefined, icon: m.icon }),
+  load: async (m) => ({ hooks: [...HOOKS.filter((h) => typeof m[h] === 'function'), ...(typeof m.ideas?.ask === 'function' && typeof m.ideas.read === 'function' ? ['ideas'] : []), ...(Object.keys(m.tools ?? {}).length ? ['tools'] : [])], net: m.net === true, page: typeof m.page === 'function', about: typeof m.about === 'string' ? m.about.trim().slice(0, 300) : undefined, icon: m.icon }),
   before: async (m, a) => {
     const v = await m.before(a, moyyi); if (v == null) return; if (typeof v === 'string') return v.trim() || undefined
     if (typeof v.ask !== 'string' || !v.ask.trim()) throw new Error('before 要么什么都不返回，要么返回一句话，要么返回 { ask: 一句话 }'); return { ask: v.ask.trim().slice(0, 600) }
   },
   after: async (m, a) => { await m.after(a, moyyi) },
   minute: async (m, a) => { await m.minute({ ...a, now: new Date(a.now) }, moyyi) },
+  // 每天问 Agent 一次：先要问什么，再从回复里取出建议。不返回话就不问
+  ideas: async (m, a) => { const v = await m.ideas.ask(a, moyyi); if (v == null) return; if (typeof v !== 'string') throw new Error('ideas.ask 要返回一段话'); return v.trim().slice(0, 40000) || undefined },
+  idea: async (m, a) => {
+    const l = await m.ideas.read(a.text, moyyi) ?? []; if (!Array.isArray(l)) throw new Error('ideas.read 要返回一个数组')
+    return l.slice(0, 3).map((o) => { const r = ['name', 'when', 'task', 'why'].map((k) => String(o?.[k] ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)); if (r.some((x) => !x)) throw new Error('每条建议都要有 name、when、task、why'); return r })
+  },
   page: async (m, a) => { if (typeof m.page !== 'function') throw new Error('index.mjs 没有导出 page'); const v = await m.page(a, moyyi); if (JSON.stringify(v ?? null).length > 5e6) throw new Error('给页面的东西太多了，要在 5 MB 以内'); return v },
   // 给 Agent 用的工具：有哪些，要不要先问你，去做
   tools: async (m) => Object.entries(m.tools ?? {}).map(([n, t]) => {

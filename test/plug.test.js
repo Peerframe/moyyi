@@ -32,9 +32,9 @@ test.describe('插件', { concurrency: 4 }, () => {
   it('做完一轮告诉插件：改了什么、接着轮到谁', async ({ app, ws, talk, done, until }) => {
     const p = await plug(app, '记下来', LOG), c = await done(await talk('帮我修好')); await until(() => logged(app, p).some((x) => x.k === 'after')); const t = logged(app, p).find((x) => x.k === 'after'); assert.equal(t.how, 'done'); assert.deepEqual(t.files.map((f) => f.path), [join(ws, 'hero.css')]); assert.match(t.said, /首屏空白修好了/); assert.equal(t.chat, c.t)
   })
-  it('每分钟叫一次，知道谁在等你、等了多久；能提醒', async ({ app, talk, done, until }) => {
+  it('每分钟叫一次，知道谁在等你、等了多久；能提醒', async ({ app, talk, done, ask, until }) => {
     const p = await plug(app, '等我超过 10 分钟，就提醒我', "export const minute = async (i, m) => { const l = i.waiting.filter((w) => w.minutes >= 10 && !m.state[w.chat]); for (const w of l) { m.state[w.chat] = 1; m.notify(`“${w.chat}”等你 ${w.minutes} 分钟了`) } }"); assert.equal(p.st, 'ok', p.why)
-    const c = await done(await talk('帮我修好')), t = app.since.get(c.id), tips = () => app.ev.filter((m) => m.e === 'tip'); app.minute(t + 5 * 6e4); app.minute(t + 12 * 6e4); await until(() => tips().length); app.minute(t + 13 * 6e4); await new Promise((r) => setTimeout(r, 300)); assert.deepEqual(tips().map((m) => [m.t, m.x]), [['等我超过 10 分钟，就提醒我', '“帮我修好”等你 12 分钟了']])
+    const c = await talk('删掉 old'), t = (await ask(c), app.since.get(c.id)), tips = () => app.ev.filter((m) => m.e === 'tip'); app.minute(t + 5 * 6e4); app.minute(t + 12 * 6e4); await until(() => tips().length); app.minute(t + 13 * 6e4); await new Promise((r) => setTimeout(r, 300)); assert.deepEqual(tips().map((m) => [m.t, m.x]), [['等我超过 10 分钟，就提醒我', '“删掉 old”等你 12 分钟了']])
   })
 })
 test.describe('加插件', { concurrency: 4 }, () => {
