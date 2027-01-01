@@ -27,6 +27,7 @@ export function plan(whole, n, all, ws, cfg, who) {
     if (n) return { say: '按你选的来。' }
     return { say: '有几处需要你选。', tool: ['Ask', { questions: q.map((x, i) => who === 'codex' ? { id: 'q' + i, header: x.h, question: x.q, options: x.l.map(([label, description]) => ({ label, description })) } : { header: x.h, question: x.q, multiSelect: !!x.many, options: x.l.map(([label, description]) => ({ label, description })) }) }] }
   }
+  if (said.startsWith('照说：')) return n ? { say: '看完了。' } : { say: JSON.parse(said.slice(3)), tool: ['Bash', { command: 'ls', description: '测试' }] }
   if (said.startsWith('跑：')) return n ? { say: '跑完了。' } : sh(said.slice(2).trim())
   if (said.includes('用户已允许刚才被拦下')) return n ? { say: '跑完了。' } : sh(/跑：(.*)/.exec(all)[1].trim())
   if (said.startsWith('记笔记')) return n ? { say: '记下了。' } : write(join(cfg, 'projects/x/memory/a.md'), '暗号\n')

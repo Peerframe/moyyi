@@ -4,7 +4,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { NC } from './desk.js'
 import { keyed, must, refusal, risk, secret } from './risk.js'
 import { inside, justReads, kin, lex } from './safe.js'
-import { chosen, cmdTitle, NOTE } from './say.js'
+import { chosen, cmdTitle, NOTE, unmark } from './say.js'
 import { ask, cap, lines, talk, version } from './util.js'
 
 /**
@@ -72,9 +72,10 @@ function toError(e, at) {
 export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume, perm, model, effort, fall, light, ready, before, desk, memo = '', skill, pack, used }, on) {
   const p = spawn(bin, ['app-server'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true }), home = env.CODEX_HOME || join(homedir(), '.codex')
   let n = 0, err = '', error, over = false, stopped = false, sent = false, done = false, more = 0, tid, turn, last, told, resetsAt, size = used, full0
-  let aside = {}; const vets = new Map(), wait = new Map(), asks = new Map(), items = new Map(), heard = new Set(), passed = new Set()
+  let aside = {}; const vets = new Map(), wait = new Map(), asks = new Map(), items = new Map(), heard = new Map(), passed = new Set()
   const post = (o) => { if (!over) p.stdin.write(JSON.stringify(o) + '\n') }, kill = (sig) => { try { process.kill(-p.pid, sig) } catch {} }
   const call = (method, params, ms = 60000) => new Promise((ok, no) => { const id = ++n, t = setTimeout(() => { wait.delete(id); no(new Error(`${method} 没有回应`)) }, ms).unref(); wait.set(id, (m) => { clearTimeout(t); m.error ? no(new Error(m.error.message)) : ok(m.result) }); post({ id, method, params }) })
+  const tell = (id, d, end) => { const f = heard.get(id) ?? unmark((p) => near(p, cwd)); heard.set(id, f); const x = f(d, end); if (!x) return; if (told !== id) { told = id; on.block() } on.text(x) }
   const end = () => { if (over) return; on.end(stopped ? undefined : error); over = true; p.stdin.end(); setTimeout(kill, 1500, 'SIGTERM').unref(); setTimeout(kill, 4000, 'SIGKILL').unref() }
   const fail = (e) => { if (over) return; error = e; end(); kill('SIGTERM') }
 
@@ -155,9 +156,9 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
     switch (m.method) {
       case 'thread/tokenUsage/updated': { const u = a.tokenUsage ?? {}, n = u.last?.totalTokens; if (n >= 0 && u.modelContextWindow > 0) { size = n; on.ctx?.({ n, max: u.modelContextWindow }) } break }
       case 'turn/started': turn = a.turn.id; break
-      case 'item/agentMessage/delta': if (told !== a.itemId) { told = a.itemId; heard.add(told); on.block() } on.text(a.delta); break
+      case 'item/agentMessage/delta': tell(a.itemId, a.delta); break
       case 'item/started': case 'item/completed': {
-        if (i.type === 'agentMessage') { if (m.method === 'item/completed' && !heard.has(i.id) && i.text) { told = i.id; heard.add(i.id); on.block(); on.text(i.text) } break }
+        if (i.type === 'agentMessage') { if (m.method === 'item/completed') tell(i.id, heard.has(i.id) ? '' : i.text ?? '', true); break }
         if (i.type === 'contextCompaction') { if (m.method === 'item/started') { full0 = size; on.pack?.() } else on.pack?.({ a: full0, b: size }); break }
         items.set(i.id, i); const l = toSteps(i, cwd), key = (k) => k ? `${i.id}:${k}` : i.id; l.forEach((s, k) => on.step(key(k), s)); if (m.method === 'item/started') break
         const bad = i.status === 'failed' || i.status === 'declined' || !!i.exitCode || !!i.failure, drew = i.type === 'imageGeneration' && !bad && i.savedPath, out = i.type === 'commandExecution' ? i.aggregatedOutput ?? '' : i.type === 'imageGeneration' ? i.revisedPrompt ?? '' : i.error?.message ?? (i.result?.content ?? []).map((c) => c.text ?? '').join('\n')

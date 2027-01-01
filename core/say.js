@@ -33,3 +33,33 @@ export function hand(x) {
   const t = /^\s*(claude(?:\s*code)?|codex|harness)\s*[:：,，]?\s*([\s\S]*)$/i.exec(m[2]); if (t) { o.to = /^(codex|harness)/i.exec(t[1])?.[0].toLowerCase() ?? 'claude'; o.ask = t[2].replace(/[\s*`]+$/, '').slice(0, 2000) }
   return o
 }
+
+const MARK = /(`+)[^\n]*?\1|(?<![\w:])(?:::[a-z][a-z-]*|:codex-[a-z-]+)(?:\[([^\]]*)\])?\{\s*(\w+="(?:\\.|[^"\\])*"(?:\s+\w+=(?:"(?:\\.|[^"\\])*"|[^\s"}]+))*)\s*\}/g
+const MAYBE = /(?<![\w:])(?:::(?=[a-z]|$)|:(?=codex-|(?:c(?:o(?:d(?:ex?)?)?)?)?$))/
+/**
+ * Codex 会写一些给它自己的桌面版看的标记。::browser-complete{title="…"} 这类只是状态，收走；带文件、选项和意见的换成普通文字。
+ * 代码里的不动，CSS 的 ::before{…} 也不动：它里面不是 名字="值"。
+ * 字边到边放，只有可能是标记的才留到这一行写完。at 把路径写短；end 是说完了，把留着的放出来。
+ */
+export function unmark(at = (p) => p) {
+  let line = '', sent = 0, fence = '', any = false
+  const swap = (m, tick, label, attrs) => {
+    if (tick) return m; if (label) return label
+    const a = Object.fromEntries([...attrs.matchAll(/(\w+)=(?:"((?:\\.|[^"\\])*)"|([^\s"}]+))/g)].map(([, k, x, y]) => [k, y ?? x.replace(/\\(.)/g, (_, c) => c === 'n' ? '\n' : c)]))
+    if (a.body) return [a.title && `**${a.title}**`, a.body, a.file && `\`${at(a.file)}${a.start ? ':' + a.start : ''}\``].filter(Boolean).join(' ')
+    if (!m.startsWith('::') && a.path) return /^https?:\/\/[^/]/.test(a.path) ? `[${a.path.split('/')[2]}](${a.path})` : `\`${at(a.path)}\``
+    return ''
+  }
+  const clean = (l) => {
+    const f = /^\s*(`{3,}|~{3,})/.exec(l)?.[1]
+    if (fence) { if (f?.startsWith(fence)) fence = ''; return l }
+    if (f) { fence = f; return l }
+    return l.replace(MARK, swap)
+  }
+  return (d, end) => {
+    let x = ''; line += d
+    for (let i; (i = line.indexOf('\n') + 1 || (end ? line.length : 0));) { x += clean(line.slice(0, i)).slice(sent); line = line.slice(i); sent = 0 }
+    const k = fence ? -1 : line.search(MAYBE), to = k < 0 ? line.length : k; if (to > sent) { x += line.slice(sent, to); sent = to }
+    if (!any) x = x.trimStart(); any ||= !!x; return x
+  }
+}
