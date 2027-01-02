@@ -39,17 +39,18 @@ export class Services {
       case 'show': return Array.isArray(m.show) && this.save(s, { show: s.l.map((x) => x.v).filter((v) => m.show.includes(v)) })
       case 'model': if (!model(m.model)) return say({ bad: { at: 'model', x: '模型名称不能有空格。' } }); if (s.l.some((x) => x.v === m.model)) return say({ bad: { at: 'model', x: '已经添加过这个模型。' } }); this.save(s, { l: [...s.l, { v: m.model }], show: [...s.show, m.model] }); return say()
       case 'drop': this.put(this.list.filter((x) => x !== s)); await this.vault.drop(s.id); return say()
-      case 'add': case 'url': case 'key': case 'look': if (this.trying.has(k)) return; this.trying.add(k); try { return await this.link(m, s, say) } finally { this.trying.delete(k) }
+      case 'add': case 'edit': case 'url': case 'key': case 'look': if (this.trying.has(k)) return; this.trying.add(k); try { return await this.link(m, s, say) } finally { this.trying.delete(k) }
     }
   }
-  /** 连一次：新加的，换了地址或密钥的，或者只是再读一遍模型列表 */
+  /** 连一次：新加的，换了地址或密钥的，或者只是再读一遍模型列表。edit 是名称、地址、密钥一起改，只改了名称就不用连 */
   async link(m, s, say) {
-    const add = m.do === 'add', no = (at, x) => say({ bad: { at, x } }); let url = m.do === 'look' || m.do === 'key' ? s.url : text(m.url, 500), key
+    const add = m.do === 'add', edit = m.do === 'edit', fresh = add || m.do === 'key' || (edit && !!text(m.key, 4000)), no = (at, x) => say({ bad: { at, x } }); let url = m.do === 'look' || m.do === 'key' ? s.url : text(m.url, 500), key
     if (url && !/^[a-z]+:\/\//i.test(url)) url = 'https://' + url; if (!host(url)) return no('url', '接口地址需要以 https:// 开头。')
-    if (add && this.list.some((x) => x.from === url || x.url === url)) return no('url', '已经添加过这个服务。')
-    if (add || m.do === 'key') { key = text(m.key, 4000); if (key && !isKey(key)) return no('key', '密钥无效，请重新填写。') } else key = await this.vault.get(s.id) ?? ''
+    if ((add || edit) && this.list.some((x) => x !== s && (x.from === url || x.url === url))) return no('url', '已经添加过这个服务。')
+    const n = edit ? { n: text(m.n, 40) || s.n } : {}, same = edit && url === s.url; if (same && !fresh) { this.save(s, n); return say() }
+    if (fresh) { key = text(m.key, 4000); if (key && !isKey(key)) return no('key', '密钥无效，请重新填写。') } else key = await this.vault.get(s.id) ?? ''
     if (!this.able) { if (!add) return no('', 'Harness 需要更新，请在“运行”中更新。'); say({ step: 'get' }); const e = await this.app.kitGet(); if (e) return no(e.at, e.x) }
-    say({ step: 'try' }); const r = await probe(this.app.bins.harness, this.app.env, { url, key, ...(m.wire && ['openai', 'anthropic'].includes(m.wire) ? { wire: m.wire } : m.do === 'look' || m.do === 'key' ? { wire: s.wire } : {}) }); if (this.app.off || (s && !this.get(s.id))) return
+    say({ step: 'try' }); const r = await probe(this.app.bins.harness, this.app.env, { url, key, ...(m.wire && ['openai', 'anthropic'].includes(m.wire) ? { wire: m.wire } : m.do === 'look' || m.do === 'key' || same ? { wire: s.wire } : {}) }); if (this.app.off || (s && !this.get(s.id))) return
     if (!r.ok) {
       if (m.do === 'look') { this.save(s, { bad: ILL[r.reason] ?? 'net' }); return say() }
       if (add && r.reason === 'missing' && !m.wire) return say({ ask: 'wire' }); return no(...WHY[r.reason] ?? ['', '无法运行 Harness，请重新下载。'])
@@ -60,9 +61,9 @@ export class Services {
       if (key && !await this.vault.put(id, key)) return no('key', '无法保存到钥匙串，请重试。'); if (this.app.off) return
       this.put([...this.list, { id, n: text(m.n, 40) || host(r.url), from: url, url: r.url, wire: r.wire, l: v, show: v.slice(0, v.length > 5 ? 3 : 5).map((x) => x.v), on: true, ...(!l && { hand: 1 }) }]); return say({ id })
     }
-    if (m.do === 'key' && !await this.vault.put(s.id, key)) return no('key', '无法保存到钥匙串，请重试。')
+    if (fresh && !await this.vault.put(s.id, key)) return no('key', '无法保存到钥匙串，请重试。')
     // 没给列表的，留着自己填的那几个；给了的以它为准
-    const now = this.get(s.id), v = l ?? now.l, on = now.show.filter((x) => v.some((y) => y.v === x)); this.save(s, { bad: undefined, url: r.url, wire: r.wire, ...(m.do === 'url' && { from: url }), l: v, show: on.length ? on : v.slice(0, 3).map((x) => x.v), hand: l ? undefined : 1 }); return say()
+    const now = this.get(s.id), v = l ?? now.l, on = now.show.filter((x) => v.some((y) => y.v === x)); this.save(s, { bad: undefined, url: r.url, wire: r.wire, ...n, ...((m.do === 'url' || edit) && { from: url }), l: v, show: on.length ? on : v.slice(0, 3).map((x) => x.v), hand: l ? undefined : 1 }); return say()
   }
 
   /** 这段对话用哪个服务、哪个模型。s 是空的，就是用 Harness 自己设置文件里的那一个。返回 { n, m, no } */

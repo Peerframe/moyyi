@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { allowance } from '../core/allowance.js'
@@ -9,6 +9,7 @@ import { FREE } from '../core/agents.js'
 import { title } from '../core/app.js'
 import { hand } from '../core/say.js'
 import { fakeHarness, real } from './fake-harness.js'
+import { fakeHub } from './fake-service.js'
 import { it as base, plug, running, who } from './kit.js'
 
 /** 和 it 一样，多一个装好、启用了的 Harness */
@@ -43,6 +44,18 @@ test.describe('跟 Harness 说话', { concurrency: 4 }, () => {
     const use = (n, a) => `工具：${n} ${JSON.stringify(a)}`; await done(await talk(use('memory_add', { items: ['用 pnpm'] }) + '\n记住')); const c = await done(await talk(...hs(use('memory_look', {})))); assert.match(last(c).parts.find((p) => p.app)?.out ?? '', /#1 用 pnpm/); assert.match(seen().at(-1).system, /#1 用 pnpm/)
     const d = await done(await talk(...hs(use('chats_look', { find: 'pnpm' }), { perm: 'view' }))); assert.match(last(d).parts.find((p) => p.app)?.out ?? '', /Claude Code，对话/); assert.ok(!seen().at(-1).tools.some((t) => /memory_add/.test(t)), '仅可查看时不给会改的')
     app.memory.tools(ws)[1].run({ items: ['按钮高 32'] }); await done(await talk('接着', { id: c.id, to: 'harness' })); assert.match(JSON.stringify(seen().at(-1)), /按钮高 32/, '接着旧对话也看得到新记的')
+  })
+  it('连接器：只给两个工具，读取不问，更改先问；登录过期时请你登录，登录好接着做', async ({ app, talk, done, ask, seen, last, until }) => {
+    const s = await fakeHub(); app.opens = (u) => s.open(u); await app.do({ c: 'set', link: 'on' }); await app.do({ c: 'wire', do: 'add', x: s.url }); const k = app.ev.findLast((x) => x.e === 'link').n, use = (tool, a = {}) => `工具：connector_use ${JSON.stringify({ service: k, tool, arguments: a })}`, step = (c) => last(c).parts.filter((p) => p.kind).map((p) => [p.kind, p.n, p.x, !!p.bad]); await app.do({ c: 'wire', do: 'link', n: k })
+    try {
+      let c = await done(await talk(...hs(`工具：connector_tools {"service":"${k}"}`))); assert.deepEqual(seen().at(-1).tools.filter((t) => /connector/.test(t)), ['mcp__moyyi__connector_tools', 'mcp__moyyi__connector_use']); assert.match(last(c).parts.find((p) => p.kind === 'quiet').out, /make：make 的说明/)
+      c = await done(await talk(...hs(use('find', { title: '周报' })))); assert.deepEqual(step(c), [['link', k, 'find', false]]); c = await talk(...hs(use('make', { title: '周报' }))); const a = await ask(c); assert.deepEqual([a.link, a.f], [k, [['标题', '周报']]]); await app.do({ c: 'answer', id: c.id, ask: a.id, ok: true, all: true }); await done(c); assert.deepEqual(step(c), [['link', k, 'make', false]]); assert.equal(last(c).parts.find((p) => p.kind === 'link').said, 1)
+      await talk(use('make'), { id: c.id, to: 'harness' }); await done(c); assert.deepEqual(step(c), [['link', k, 'make', false]], '说过不用再问'); Object.assign(s.state, { life: 0, dead: true }); c = await talk(...hs(use('find'))); const b = await until(() => last(c)?.asks?.[0]); assert.equal(b.sign, k); await app.do({ c: 'wire', do: 'link', n: k }); await done(c); assert.deepEqual(step(c), [['link', k, 'find', false]])
+      c = await done(await talk(...hs('你好', { perm: 'view' }))); assert.ok(!seen().at(-1).tools.some((t) => /connector/.test(t)))
+    } finally { s.close() }
+  })
+  it('点名用技能：内容直接带给它', async ({ app, root, talk, done, seen, last }) => {
+    const d = join(root, 'cfg/skills/humanizer'); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'SKILL.md'), '---\nname: humanizer\ndescription: 去掉空话\n---\nHUMAN-BODY\n'); app.env = { ...app.env, HOME: join(root, 'home') }; mkdirSync(join(root, 'home')); const c = await done(await talk(...hs('改这段', { skill: 'humanizer' }))); assert.match(seen().at(-1).said, /HUMAN-BODY/); assert.deepEqual(last(c).parts.filter((p) => p.kind).map((p) => [p.kind, p.x]), [['skill', 'humanizer']])
   })
   it('改文件：过程、改动、请求次数', async ({ ws, talk, done, last, said }) => {
     const c = await done(await talk(...hs('帮我修好首屏', { perm: 'free' }))), z = last(c); assert.equal(z.err, undefined); assert.equal(z.a, 'harness'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['run', 'edit'])

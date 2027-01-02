@@ -50,7 +50,7 @@ export function toSteps(i, cwd) {
       return [{ kind: 'run', x }]
     }
     case 'fileChange': return i.changes.map((c) => ({ kind: 'edit', x: near(c.path, cwd) }))
-    case 'mcpToolCall': return [i.server === 'moyyi' ? { kind: 'app', x: i.tool } : { kind: 'other', x: `${i.server} ${i.tool}` }]
+    case 'mcpToolCall': return [i.server === 'moyyi' ? { kind: 'app', x: i.tool } : { kind: 'link', n: i.server, x: i.tool, a: i.arguments }]
     case 'webSearch': return [{ kind: 'web', x: i.query || i.action?.query || i.action?.url || '' }]
     case 'imageGeneration': return [{ kind: 'draw', x: '一张图' }]
     case 'imageView': return [{ kind: 'read', x: near(i.path, cwd) }]
@@ -75,7 +75,7 @@ function toError(e, at) {
 }
 
 /** 让 Codex 干一轮活。用法和 runClaude 一样，里面走的是 codex app-server：一行一条 JSON 来回说。 */
-export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume, perm, model, effort, fall, light, ready, before, desk, memo = '', skill, pack, used }, on) {
+export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume, perm, model, effort, fall, light, mute = [], ready, before, desk, links = [], share, memo = '', skill, pack, used }, on) {
   const p = spawn(bin, ['app-server'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true }), home = env.CODEX_HOME || join(homedir(), '.codex')
   let n = 0, err = '', error, over = false, stopped = false, sent = false, done = false, more = 0, tid, turn, last, told, resetsAt, size = used, full0
   let aside = {}; const vets = new Map(), wait = new Map(), asks = new Map(), items = new Map(), heard = new Map(), passed = new Set()
@@ -97,6 +97,10 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
     aside = { 'features.plugins': false, 'features.apps': false, ...Object.fromEntries(Object.keys(c?.config?.mcp_servers ?? {}).filter((k) => /^[\w-]+$/.test(k)).map((k) => [`mcp_servers.${k}.enabled`, false])) }; if (perm === 'view') Object.assign(base.config, aside)
     // 会改东西的外接工具都先问。它默认只问标了会删会毁的，新建一类的不问就做。你自己设过的不动
     const firm = 'default_tools_approval_mode'; if (perm !== 'view' && perm !== 'free') { for (const [k, v] of Object.entries(c?.config?.mcp_servers ?? {})) if (/^[\w-]+$/.test(k) && !v?.[firm]) base.config[`mcp_servers.${k}.${firm}`] = 'writes'; if (!c?.config?.apps?._default?.[firm]) base.config[`apps._default.${firm}`] = 'writes' }
+    // 停用的、Moyyi 已经连接了同一个的，这一轮就不带。只关得掉写在它设置里的
+    for (const k of mute) if (/^[\w-]+$/.test(k) && c?.config?.mcp_servers?.[k]) base.config[`mcp_servers.${k}.enabled`] = false
+    for (const l of links) for (const [k, v] of Object.entries({ command: l.command, args: l.args, enabled: true, [firm]: perm === 'free' ? 'approve' : l.ask ? 'prompt' : 'writes', startup_timeout_sec: 60, tool_timeout_sec: 86400 })) base.config[`mcp_servers.${l.name}.${k}`] = v // 做到一半可能要等你登录
+    if (share) await call('skills/extraRoots/set', { extraRoots: [share] }).catch(() => {}) // 旧版本没有这一项，就只用它自己的
     base.config['features.default_mode_request_user_input'] = true // 平时也能给出选项让你点，它默认只在计划时才能
     if (desk) Object.assign(base.config, Object.fromEntries(Object.entries({ ...NC(desk), enabled: true, default_tools_approval_mode: 'approve', tool_timeout_sec: 86400 }).map(([k, v]) => [`mcp_servers.moyyi.${k}`, v]))) // 要不要问你由 Moyyi 管，它自己不用再问；等你点头可能要很久
     // 选了就用选的；改回默认时，它会沿用这段对话上次的，所以要把默认的那个说出来
@@ -140,8 +144,8 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
       asks.set(String(id), (ok) => reply({ decision: ok ? 'accept' : 'decline' })); return on.ask(String(id), a.itemId, x) }
     if (m === 'mcpServer/elicitation/request') {
       const no = { action: 'decline', content: null, _meta: null }; if (a.mode === 'url' || Object.keys(a.requestedSchema?.properties ?? {}).length) return reply(no)
-      if (perm === 'free') return reply({ action: 'accept', content: {}, _meta: null })
-      asks.set(String(id), (ok) => reply(ok ? { action: 'accept', content: {}, _meta: null } : no)); return on.ask(String(id), undefined, { t: `请求使用 ${a.serverName}`, note: a._meta?.tool_description, code: `${a.message}\n${JSON.stringify(a._meta?.tool_params ?? {}, null, 1)}`.slice(0, 2000) })
+      const tool = a._meta?.tool_name ?? /tool "([^"]+)"/.exec(a.message ?? '')?.[1], l = links.find((y) => y.name === a.serverName); if (perm === 'free' || (tool && l && !l.ask && l.reads(tool))) return reply({ action: 'accept', content: {}, _meta: null })
+      asks.set(String(id), (ok) => reply(ok ? { action: 'accept', content: {}, _meta: null } : no)); return on.ask(String(id), undefined, tool ? { link: { n: a.serverName, x: tool, a: a._meta?.tool_params } } : { t: `请求使用 ${a.serverName}`, code: String(a.message ?? '').slice(0, 2000) })
     }
     if (m === 'item/permissions/requestApproval') return reply({ permissions: {}, scope: 'turn' })
     if (m === 'item/tool/requestUserInput') {

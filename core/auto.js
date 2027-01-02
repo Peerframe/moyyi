@@ -40,7 +40,7 @@ export class Autos {
       if (r.f?.length && c) { if (c.items.some((y) => y.k === 'back' && y.job === r.job)) o.off = 1; if (i === 0) { if (o.off) o.redo = z.k === 'back' && z.job === r.job && !!c.back?.some((j) => j.job === r.job && j.off); else if (this.app.backs(c, 1)?.job === r.job) o.undo = 1 } } else if (r.f?.length) o.lost = 1 // 那段对话删掉了，看不到改了哪几行
       return o
     }
-    const q = z?.asks?.[0]; if (q) return { ...o, st: 'ask', ask: q.id, say: q.t, x: q.note || q.t, code: q.code, risk: q.risk, ...(q.qs && { q: 1 }) }
+    const q = z?.asks?.[0]; if (q) return { ...o, st: 'ask', ask: q.id, say: q.t, x: q.note || q.t, code: q.code, risk: q.risk, ...(q.f && { f: q.f }), ...(q.link && { link: q.link }), ...(q.sign && { sign: q.sign }), ...(q.qs && { q: 1 }) }
     if (z?.err?.wait) return { ...o, later: z.err.wait.at }
     return { ...o, steps: [...(c?.items ?? []).filter((y) => y.k === 'ag').flatMap((y) => y.parts).filter((p) => p.kind ? p.kind !== 'quiet' : p.x.trim()).slice(-5).map((p) => p.kind ? { kind: p.kind, x: p.x.slice(0, 200), ...(p.note && { note: p.note }), ...(p.app && { app: p.app }) } : { x: first(p.x) }), ...(z?.tip ? [{ x: z.tip, tip: 1 }] : [])] }
   }

@@ -65,3 +65,19 @@ export function unmark(at = (p) => p) {
     if (!any) x = x.trimStart(); any ||= !!x; return x
   }
 }
+
+/** 交给连接器的内容，一项一项列出来给你看。认得的写中文，别的照原样；只是编号的放到最后。一项也不藏 */
+const LABEL = { title: '标题', name: '名称', content: '内容', body: '内容', text: '内容', markdown: '内容', description: '说明', comment: '评论', message: '消息', query: '关键词', q: '关键词', url: '网址', status: '状态', state: '状态', assignee: '负责人', priority: '优先级', project: '项目', team: '团队', date: '日期', due_date: '截止日期', labels: '标签', tags: '标签', path: '位置' }
+export function fields(a) {
+  const out = [], walk = (v, k) => {
+    if (v === null || v === undefined || v === '') return; if (typeof v !== 'object') return void out.push([k, String(v)]); if (Array.isArray(v) && v.every((x) => typeof x !== 'object' || x === null)) return void (v.length && out.push([k, v.join('、')]))
+    for (const [n, x] of Object.entries(v)) walk(x, Array.isArray(v) ? k : n)
+  }
+  walk(a, ''); const id = ([k]) => /(^|[_-])ids?$|[a-z]Ids?$/.test(k), l = [...out.filter((x) => !id(x)), ...out.filter(id)], name = (k) => LABEL[k.toLowerCase()] ?? k.replace(/[_-]+/g, ' ')
+  return [...l.slice(0, 40).map(([k, v]) => [name(k), v.length > 6000 ? `${v.slice(0, 6000)}\n…（其余 ${v.length - 6000} 个字未显示）` : v]), ...(l.length > 40 ? [['…', `其余 ${l.length - 40} 项未显示`]] : [])]
+}
+/** 过程里跟在后面的那几个字：找的是什么、标题是什么 */
+export function gist(a) {
+  const l = []; const walk = (v, k) => { if (typeof v === 'string') l.push([k, v]); else if (v && typeof v === 'object') for (const [n, x] of Object.entries(v)) walk(x, Array.isArray(v) ? k : n) }; walk(a, '')
+  const x = (['query', 'q', 'title', 'name', 'url'].map((k) => l.find(([n]) => n === k)).find(Boolean) ?? l.find(([k, v]) => !/id$/i.test(k) && v.length <= 80))?.[1]?.trim().split('\n')[0]; return x ? x.slice(0, 80) : undefined
+}

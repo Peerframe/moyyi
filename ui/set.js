@@ -1,6 +1,6 @@
 'use strict'
 /* 设置：侧边栏换成分类，右边是内容，改了马上生效。“模型”那一页在 model.js */
-const PARTS = tt(() => [['look', T('通用'), 'gear'], ['model', T('模型##设置'), 'cube'], ['run', T('运行##设置'), 'run'], ['link', T('连接器'), 'link1'], ['bell', T('通知'), 'bell'], ['data', T('数据'), 'data'], ['keys', T('快捷键'), 'keys']])
+const PARTS = tt(() => [['look', T('通用'), 'gear'], ['model', T('模型##设置'), 'cube'], ['run', T('运行##设置'), 'run'], ['bell', T('通知'), 'bell'], ['data', T('数据'), 'data'], ['keys', T('快捷键'), 'keys']])
 const LIMIT = tt(() => [['ask', T('询问我'), T('暂停运行，由你选择')], ['swap', T('由另一个 Agent 继续'), T('从中断的地方继续，两个都用完时再询问')], ['later', T('额度恢复后继续'), T('需要保持 Moyyi 打开')]])
 const KEYS = tt(() => [[T('对话'), [[T('新对话'), '⌘ N'], [T('搜索'), '⌘ K'], [T('停止运行'), '⌘ .'], [T('打开第 1 到 9 个对话'), '⌘ 1–9']]], [T('显示'), [[T('侧边栏'), '⌘ B'], [T('改动'), '⌥ ⌘ B'], [T('全屏'), '⌃ ⌘ F']]], [T('工作区和设置'), [[T('添加工作区'), '⌘ O'], [T('设置'), '⌘ ,'], [T('关闭窗口'), '⌘ W']]]])
 
@@ -20,7 +20,6 @@ const mini = (k) => h('span', { class: 'mw0 ' + k }, h('s', null, h('i'), h('i')
 /** 每种额度一条：几小时的、一周的 */
 const big1 = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : n ? `${Math.max(1, Math.round(n / 1e3))} KB` : T('无')
 const PAGES = {
-  link: () => wirePage(),
   look: () => [pgHead(T('通用')), h('h2', null, T('主题')), h('div', { class: 'thm', role: 'group', 'aria-label': T('主题') }, LOOK.map(([k, t]) => h('button', { type: 'button', class: S.set.look === k ? 'on' : '', 'aria-pressed': String(S.set.look === k), onclick: () => pickSet('look', k) }, h('span', { class: 'pv0', 'aria-hidden': 'true' }, k === 'auto' ? [mini(''), mini('k half')] : mini(k === 'dark' ? 'k' : '')), t))),
     h('h2', null, T('显示')), h('div', { class: 'gc' }, line(T('语言'), null, seg(T('语言'), [['auto', T('跟随系统')], ['zh', '华文'], ['en', 'English']], S.set.lang ?? 'auto', (k) => pickSet('lang', k))), line(T('文字大小'), T('用于对话内容'), seg(T('文字大小'), [['s', T('小')], ['m', T('标准')], ['l', T('大')]], S.set.size ?? 'm', (k) => pickSet('size', k)))),
     h('h2', null, T('输入')), h('div', { class: 'gc' }, line(T('发送消息'), S.set.send === 'cmd' ? T('按回车换行') : T('按 Shift 加回车换行'), seg(T('发送消息'), [['enter', T('回车')], ['cmd', T('⌘ 回车')]], S.set.send ?? 'enter', (k) => pickSet('send', k))))],
@@ -42,5 +41,5 @@ function unset() { const b = S.back ?? {}; S.back = null; if (b.v === 'talk' && 
 /** 换到另一类 */
 function turnTo(k) { S.part = k; S.sure = false; if (narrow()) { S.side = false; S.src = null } enter(); draw() }
 /** 这一类要用到的东西，每次进来都重新问 */
-function enter(back) { if (S.part === 'link' && (!back || S.wireBack)) { S.wireBack = false; wireLook() } if (S.part === 'model') askMods(FREE); if (S.part === 'data') post({ c: 'room' }); if (S.part === 'bell') post({ c: 'notif' }) }
+function enter(back) { if (S.part === 'model') askMods(FREE); if (S.part === 'data') post({ c: 'room' }); if (S.part === 'bell') post({ c: 'notif' }) }
 const setView = () => { const at = S.part ??= 'look'; return at === 'model' ? modelView() : sheet('set:' + at, (PAGES[at] ?? PAGES.look)()) }

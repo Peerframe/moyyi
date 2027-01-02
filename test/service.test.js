@@ -48,6 +48,13 @@ test.describe('按量计费的服务', { concurrency: 3 }, () => {
     await app.do({ c: 'svc', do: 'key', id: v.id, key: 'sk-bad' }); assert.equal(ev().bad.at, 'key'); assert.equal(app.svcs.vault.all.get(v.id), 'sk-good-1234', '不对的不存'); await app.do({ c: 'svc', do: 'key', id: v.id, key: 'sk-new-5678' }); assert.equal(app.set.svcs[0].bad, undefined)
     s.state.broke = true; await talk('你好', { id: c.id, to: 'harness' }); await done(c); assert.equal(last(c).err.x, '测试服务 的账户余额不足'); assert.equal(app.set.svcs[0].bad, 'pay'); s.state.broke = false; await talk('你好', { id: c.id, to: 'harness' }); await done(c); assert.equal(last(c).err, undefined); assert.equal(app.set.svcs[0].bad, undefined)
   })
+  it('修改服务：名称、地址、密钥一起改，连不上就都不改', async ({ app, s, ev, add }) => {
+    const v = await add(), now = () => app.set.svcs[0], edit = (o) => app.do({ c: 'svc', do: 'edit', id: v.id, n: now().n, url: now().url, key: '', ...o }), key = () => app.svcs.vault.all.get(v.id), n = s.seen.length
+    await edit({ n: '我的中转站' }); assert.equal(now().n, '我的中转站'); assert.deepEqual([ev().do, ev().bad, ev().step], ['edit', undefined, undefined], '只改名称，不用连，弹窗也要关掉')
+    await edit({ n: '不该存', key: 'sk-bad' }); assert.equal(ev().bad.at, 'key'); assert.deepEqual([now().n, key()], ['我的中转站', 'sk-good-1234'])
+    await edit({ n: '不该存', url: 'http://127.0.0.1:9' }); assert.equal(ev().bad.at, 'url'); assert.deepEqual([now().n, now().url], ['我的中转站', v.url])
+    s.state.key = 'sk-new-5678'; await edit({ n: '新名字', key: 'sk-new-5678' }); assert.equal(ev().bad, undefined); assert.deepEqual([now().n, key(), now().bad], ['新名字', 'sk-new-5678', undefined]); assert.equal(s.seen.length, n, '不发消息')
+  })
   it('每轮上限用设置里的那个', async ({ app, s, add, say, done, last }) => { await app.do({ c: 'set', most: 5 }); await app.do({ c: 'set', most: 7 }); assert.equal(app.set.most, 5); const v = await add(); s.state.loop = true; const c = await done(await say(v, '一直做')); assert.ok(s.seen.length <= 5); assert.equal(last(c).use.max, 5) })
   it('停用、删除以后不再用，也不换成别的', async ({ app, s, add, say, talk, done, last, keys }) => {
     const v = await add(), c = await done(await say(v, '你好')); await app.do({ c: 'svc', do: 'on', id: v.id, on: false }); await talk('你好', { id: c.id, to: 'harness' }); assert.equal(last(c).err.x, '测试服务 已停用')

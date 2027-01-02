@@ -13,6 +13,7 @@ export function plan(whole, n, all, ws, cfg, who) {
   if (/<plugin>/.test(whole)) return n ? { say: '写好了：改文件前记一次数。' } : write('index.mjs', /改不好/.test(all) ? BAD + '// ' + all.length + '\n' : /先写坏/.test(said) ? BAD : GOOD, '我来写。')
   if (said.startsWith('工具：')) { const [, k, a] = /^工具：(\S+) (.*)$/m.exec(said); return n ? { say: '好了。' } : { tool: ['Mcp', 'moyyi__' + k, JSON.parse(a)] } }
   if (/<recent>/.test(said)) return { say: '找到一条：\n[{"name":"汇总改动","when":"每周五下午 4 点","task":"汇总这周的改动","why":"最近三个周五都做过"},{"name":"看不懂时间","when":"有空的时候","task":"随便","why":"没有"}]' }
+  if (said.includes('外接：')) { const [, k, a] = /外接：(\S+)(?: (\{.*\}))?$/m.exec(said); return n ? { say: '用过了。' } : { tool: ['Mcp', k, JSON.parse(a ?? '{}')] } } // 外接：服务__工具 {参数}
   if (said.includes('外接工具')) return n ? { say: '用过了。' } : { tool: ['Mcp', 't__' + (/外接工具：(\w+)/.exec(said)?.[1] ?? 'poke')] }
   if (said.startsWith('补丁：')) { const [p, t] = said.slice(3).trim().split('='); return n ? { say: '改完了。' } : write(p, t + '\n') }
   if (said.startsWith('换掉：')) { const [p, t] = said.slice(3).trim().split('='); return [who === 'claude' && { tool: ['Read', { file_path: join(ws, p) }] }, { tool: ['Edit', { file_path: join(ws, p), old_string: '原来的样子', new_string: t }] }].filter(Boolean)[n] ?? { say: '换好了。' } }

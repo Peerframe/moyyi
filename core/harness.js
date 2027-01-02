@@ -20,6 +20,8 @@ export function toStep(name, a, cwd) {
     case 'web_search': return { kind: 'web', x: String(a.query ?? '') }
     case 'agent': return { kind: 'help', x: String(a.description ?? a.task ?? '') }
     case 'todo_write': case 'read_tool_output': case 'shell_output': case 'shell_stop': return { kind: 'quiet', x: '' }
+    case 'mcp__moyyi__connector_use': return { kind: 'link', n: `moyyi_${a.service}`, x: String(a.tool ?? ''), a: a.arguments, app: 'connector_use' }
+    case 'mcp__moyyi__connector_tools': return { kind: 'quiet', x: '' }
     default: return name.startsWith('mcp__moyyi__') ? { kind: 'app', x: name.slice(12) } : { kind: 'other', x: name.replace(/^mcp__/, '').replace(/__/g, ' ') }
   }
 }

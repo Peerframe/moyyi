@@ -1,5 +1,6 @@
-// 技能：两家各自说有哪些。Moyyi 只列出来、按名字使用，不改它们的文件。问的时候不说话，不花额度
-import { existsSync, readFileSync } from 'node:fs'
+// 技能：两家各自说有哪些。Moyyi 列出来、按名字使用，只有一家有的也借给另一家，不改它们的文件。问的时候不说话，不花额度
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { inside } from './safe.js'
@@ -58,4 +59,20 @@ export async function skills({ bins, env, ws }) {
   at.forEach((w, i) => put('claude', w, w ? a?.[i] : a?.[i]?.filter((s) => !s.own))); for (const d of b ?? []) put('codex', d.ws, d.l)
   const l = [...rows.values()].map((r) => { const { claude: a, codex: b } = r.by; return { ...r, ...(a?.path && b?.path && a.path !== b.path && read(a.path) !== read(b.path) && { two: 1 }) } })
   return { l: l.sort((a, b) => a.n.localeCompare(b.n)), lost }
+}
+
+/** 一个技能写了什么。只读名单里有的文件；太长的只给前面。all 是交给 Agent 的，一字不少 */
+export function skillText(l, p, all) {
+  if (!l?.some((r) => Object.values(r.by).some((x) => x.path === p)) && !all) return ''; try { if (statSync(p).size > 512e3) return ''; const x = readFileSync(p, 'utf8').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim(); return all ? `文件夹：${dirname(p)}\n\n${x}` : x.slice(0, 20000) } catch { return '' }
+}
+/**
+ * 借给另一家的技能。放的是指向原文件夹的链接，原来的改了马上生效；两家自己的文件夹里不多任何东西。
+ * Claude Code 认插件文件夹，用 /moyyi:名字 来叫；Codex 多看一个文件夹，名字不变。
+ */
+export class Share {
+  constructor(dir) { this.dir = dir; rmSync(dir, { recursive: true, force: true }) }
+  at(a, l) {
+    l = l.filter(([, p]) => existsSync(p)); if (!l.length) return; const k = createHash('sha1').update(JSON.stringify([a, l])).digest('hex').slice(0, 16), at = join(this.dir, k), to = a === 'claude' ? join(at, 'skills') : at; if (existsSync(at)) return at
+    try { mkdirSync(to, { recursive: true }); for (const [n, p] of l) symlinkSync(dirname(p), join(to, n)); if (a === 'claude') { mkdirSync(join(at, '.claude-plugin')); writeFileSync(join(at, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'moyyi', version: '1.0.0', description: '只装在另一个 Agent 里的技能' })) } return at } catch { rmSync(at, { recursive: true, force: true }) }
+  }
 }

@@ -26,10 +26,10 @@ function hot(code, words) {
   return [...out, rest]
 }
 function askDock(c, z) {
-  const a = z.asks[0], own = a.id.startsWith('plug'), say = (m) => () => post({ c: 'answer', id: c.id, ask: a.id, ...m })
-  return dockBox(' w nt', h('div', { class: 'dq' }, h('h2', null, C(a.t), z.asks.length > 1 ? h('small', null, `1 / ${z.asks.length}`) : null), a.why ? h('p', null, C(a.why)) : null, a.note ? h('p', null, own ? C(a.note) : T`${by(z)} 的说明：${a.note}`) : null,
-    riskTags(a.risk), h('pre', { tabindex: 0 }, hot(a.risk ? a.code : a.code.split('\n').map((x) => C(x)).join('\n'), a.risk?.hot)),
-    h('div', { class: 'bs' }, a.may ? h('button', { class: 'bt q', onclick: say({ ok: true, all: true }) }, T`本次对话始终允许 ${a.may.join(T('、'))}`) : null, h('i', { class: 'gap' }), h('button', { class: 'bt', onclick: say({ ok: false }) }, T('拒绝')), h('button', { class: 'bt pr', onclick: say({ ok: true }) }, T('允许一次')))))
+  const a = z.asks[0], own = a.id.startsWith('plug'), say = (m) => () => post({ c: 'answer', id: c.id, ask: a.id, ...m }); if (a.sign) return signDock(c, a, say)
+  return dockBox(' w nt', h('div', { class: 'dq' }, h('h2', null, a.link ? tile(wireLogo(wireOf(a.link))) : null, C(a.t), z.asks.length > 1 ? h('small', null, `1 / ${z.asks.length}`) : null), a.why ? h('p', null, C(a.why)) : null, a.note ? h('p', null, own ? C(a.note) : T`${by(z)} 的说明：${a.note}`) : null,
+    a.f?.length ? wireForm(a.f) : null, riskTags(a.risk), a.f?.length ? null : h('pre', { tabindex: 0 }, hot(a.risk ? a.code : a.code.split('\n').map((x) => C(x)).join('\n'), a.risk?.hot)),
+    h('div', { class: 'bs' }, a.may ? h('button', { class: 'bt q', onclick: say({ ok: true, all: true }) }, a.link ? T`本次对话始终允许${a.may.map(mayOf).join(T('、'))}` : T`本次对话始终允许 ${a.may.join(T('、'))}`) : null, h('i', { class: 'gap' }), h('button', { class: 'bt', onclick: say({ ok: false }) }, T('拒绝')), h('button', { class: 'bt pr', onclick: say({ ok: true }) }, T('允许一次')))))
 }
 /** Agent 给了几个选项让你选。一次一题，输入框里直接打字也算回答 */
 const picking = (c) => { const a = items(c).at(-1)?.asks?.[0]; if (!a?.qs) return; if (S.pk?.id !== a.id) S.pk = { id: a.id, i: 0, a: a.qs.map(() => []) }; return { a, k: S.pk, q: a.qs[S.pk.i] } }
@@ -97,4 +97,4 @@ function result(c, z) {
 const opens = (c, job, p) => h('button', { class: 'ib', 'aria-label': T`打开 ${base(p)}`, title: T('用默认程序打开'), onclick: () => post({ c: 'view', do: 'open', id: c.id, job, p }) }, ic('web', 16))
 
 /* 在等你什么 */
-const NEED = tt(() => ({ ask: T('待批准'), pick: T('待选择'), err: T('已中断') })), needs = (c) => c.plug && c.need === 'err' ? T('待处理') : NEED[c.need] ?? T('待处理')
+const NEED = tt(() => ({ ask: T('待批准'), pick: T('待选择'), sign: T('待登录'), err: T('已中断') })), needs = (c) => c.plug && c.need === 'err' ? T('待处理') : NEED[c.need] ?? T('待处理')

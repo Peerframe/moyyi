@@ -97,7 +97,7 @@ function svcPage(s) {
   const more = moreOf('sv', [['pen', T('修改…'), () => { S.dlg = { k: 'svc', id: s.id, w: 'edit', n: s.n, url: s.url, key: '' }; focus('svurl') }], ['bin', T('删除…'), () => { S.dlg = { k: 'svdel', id: s.id }; focus('no') }, 'dg1']])
   const mark = new Set(s.l.map((x) => makerOf(x.v))).size > 1, all = s.l.map((x) => ({ v: x.v, t: x.t || x.v }))
   const add = s.hand ? icb('plus', T('添加模型'), () => { S.dlg = { k: 'svc', id: s.id, w: 'model', model: '' }; draw(); focus('svmodel') }) : addPop(s.id, all, show, pick, { mark, again: () => reread(s), foot: readSay(s) })
-  return [pgHead(s.n, busy ? T('正在连接') : bad ? bad[0] : s.on ? s.url : T('已停用'), { i: svcLogo(s, 22), k: bad && !busy ? 'bad' : undefined, run: busy }, bad && !busy ? btn(bad[1], fix, 'pr') : null, more, sw),
+  return [pgHead(s.n, busy ? T('正在连接') : bad ? bad[0] : s.on ? s.url : T('已停用'), { i: svcLogo(s, 22), k: bad && !busy ? 'bad' : undefined, run: busy }, bad && !busy ? btn(bad[1], fix, 'pr') : null, sw, more),
     modHead(add), h('div', { class: 'gc mrs' + (s.on ? '' : ' of') }, all.filter((x) => show.includes(x.v)).map((x) => rowOf(x, { mark, only: show.length === 1, off: offMod(x, show, put) })))]
 }
 

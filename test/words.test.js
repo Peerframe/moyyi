@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import '../ui/words.js'
-const { EN, SAID, T, C, speak, Lang } = globalThis.Words, R = join(import.meta.dirname, '..'), ZH = /[\u3400-\u9fff\u3000-\u303f\uff01-\uff5e]/
+const { EN, SAID, T, C, speak, Lang, says } = globalThis.Words, R = join(import.meta.dirname, '..'), ZH = /[\u3400-\u9fff\u3000-\u303f\uff01-\uff5e]/
 
 /** 把 T('…') 和 T`…` 里的那句找出来，${} 换成 {}，里面套着的也找 */
 function said(src) {
@@ -41,11 +41,15 @@ test('换语言马上生效；中文时原样，人写的话不动', () => {
 })
 /** 后台送到界面的每一类话，抽着看能不能认出来 */
 test('后台送来的话都有英文', () => {
-  const src = readdirSync(join(R, 'core')).filter((f) => ['app.js', 'claude.js', 'codex.js', 'harness.js', 'link.js', 'tree.js', 'back.js', 'risk.js', 'memory.js', 'past.js', 'skills.js', 'service.js', 'kit.js'].includes(f)).map((f) => readFileSync(join(R, 'core', f), 'utf8')).join('\n'), keys = new Set([...Object.keys(SAID), ...Object.keys(EN)]), lost = []
+  const src = readdirSync(join(R, 'core')).filter((f) => ['app.js', 'claude.js', 'codex.js', 'harness.js', 'link.js', 'tree.js', 'back.js', 'risk.js', 'memory.js', 'past.js', 'skills.js', 'service.js', 'kit.js', 'wire.js', 'line.js'].includes(f)).map((f) => readFileSync(join(R, 'core', f), 'utf8')).join('\n'), keys = new Set([...Object.keys(SAID), ...Object.keys(EN)]), lost = []
   for (const m of src.matchAll(/(?:\bx: |\bmore: |\btip\(|\bcut: |\bring\([\w]+, |\bbad: |\bt: |\bno: |\bask: |\bwhy: |\b(?:bad|no)\('\w*', (?:has \? )?|\['(?:url|key|)', |\bno: [^\n]{0,90}?\[')(?:'([^']*)'|`([^`]*)`)/g)) { const k = (m[1] ?? m[2]).replaceAll('\\n', '\n').replace(/\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, '{}'); if (ZH.test(k) && !keys.has(k) && C1(k)) lost.push(k) }
-  // 这几句要看填进去的是什么，下面分开看；“问”是写给 Agent 的
-  assert.deepEqual(lost.filter((k) => !['问', '另一个对话正在此文件夹中运行，停止后才能{}', '{}：{} {}'].includes(k)), [])
+  // 这几句要看填进去的是什么，下面分开看；“问”和给 Harness 的两个工具是写给 Agent 的
+  assert.deepEqual(lost.filter((k) => !['问', '另一个对话正在此文件夹中运行，停止后才能{}', '{}：{} {}', '请求{}', '没有这个工具。先用 connector_tools 查看有哪些。', '查看连接器的工具', '使用连接器'].includes(k)), [])
   for (const k of ['另一个对话正在此文件夹中运行，停止后才能撤销', '另一个对话正在此文件夹中运行，停止后才能恢复', '另一个对话正在此文件夹中运行，停止后才能合并', '部分改动未恢复：a b.txt 之后又有改动', '未能恢复：a.txt 没有备份', '未能撤销：没有可撤销的改动', '未能撤销：a.txt 无法写入', '未能压缩：没有可压缩的内容', 'SKILL.md 开头缺少名称和说明', 'SKILL.md 缺少说明（description）', 'SKILL.md 缺少名称（name）']) assert.ok(!C1(k), k)
+})
+test('连接器的工具名换成看得懂的话，整句也有英文', () => {
+  for (const [x, n, w] of [['notion-create-pages', 'notion', '新建页面'], ['createIssue', 'linear', '新建任务'], ['list_projects', 'vercel', '查看项目'], ['search', 'x', '搜索'], ['notion-duplicate-page', 'notion', '复制页面'], ['run_sql', 'supabase', ''], ['constructor', 'x', '']]) assert.equal(says(x, n), w, x)
+  speak('en'); try { assert.equal(C('请求在 Notion 中新建页面'), 'Wants to create pages in Notion'); assert.equal(C('请求使用 Supabase 的 run_sql'), 'Wants to use run_sql from Supabase'); for (const k of ['Notion 需要重新登录', '已登录', '可以关闭这个页面，回到 Moyyi。', '无法连接 mcp.notion.com：HTTP 503', 'Codex 无法登录：没有回应', '标题', '关键词', '其余 3 项未显示']) assert.ok(!ZH.test(C(k)), k) } finally { speak('zh') }
 })
 /** 拼起来的句子也算认得出 */
 const C1 = (k) => { speak('en'); try { return ZH.test(C(k.replaceAll('{}', 'x'))) } finally { speak('zh') } }

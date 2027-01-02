@@ -7,8 +7,8 @@
 - 说一句“记住这个项目用 pnpm”，换哪个 Agent 都知道；以前改过什么、为什么改，也查得到。
 - 一个的额度用完了，换另一个接着做，或者等恢复后自动继续。
 - 模型、强度和权限都能选；自动审查可以少问你几次，删除、发布和动密钥文件照样每次都问。
-- 看得到上下文用了多少，可以随时压缩；输入 / 选用 Claude Code 和 Codex 的技能。
-- 连接器添加一次，两个 Agent 都能用。
+- 看得到上下文用了多少，可以随时压缩；输入 / 选用技能，装一次，两个 Agent 都能用。
+- Notion、Linear 这些服务连接一次，所有 Agent 都能用。
 - 想要的小改动，说一句就做成插件。
 - 界面有华文和英文。
 - 用电脑上装好、登录好的 `claude` 和 `codex`，只走会员额度。没有依赖包，不开对外的网络端口。
@@ -40,4 +40,4 @@ npm test         # 核心测试：真的 claude 和 codex 程序 + 假模型，�
 
 ## 许可
 
-[Apache 2.0](LICENSE)。界面图标取自 [Lucide](https://lucide.dev)（ISC，部分来自 Feather，MIT），许可写在 `ui/icons.js` 开头。
+[Apache 2.0](LICENSE)。界面图标取自 [Lucide](https://lucide.dev)（ISC，部分来自 Feather，MIT），许可写在 `ui/icons.js` 开头。服务图标取自 [Lobe Icons](https://github.com/lobehub/lobe-icons)（MIT）和 [SVG Logos](https://github.com/gilbarbara/logos)（CC0），写在 `ui/logos.js`、`ui/logos2.js` 开头；名称和图标归各家所有。

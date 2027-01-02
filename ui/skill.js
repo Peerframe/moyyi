@@ -1,37 +1,28 @@
 'use strict'
-/* 技能：插件页里的另一半，和输入框里按 / 选的那张单子。内容都在两个 Agent 自己的文件夹里，这里只列出来 */
+/* 技能：插件页的第二个标签，和输入框里按 / 选的那张单子。内容都在两个 Agent 自己的文件夹里，这里只列出来 */
 const askSkills = () => { if (!S.skb) { S.skb = true; post({ c: 'skills' }) } }
 const skillKey = (r) => `${r.ws ?? ''}\n${r.n}`
-/** 真的能用的那几个 Agent */
-const usable = (r) => FREE.filter((a) => r.by[a] && !r.by[a].bad && !r.by[a].off)
+/** 能用的 Agent。有一个读得到，Moyyi 就把它交给所有 Agent；名字带冒号的是插件里的，只有它自己能用 */
+const usable = (r) => { const own = FREE.filter((a) => r.by[a] && !r.by[a].bad && !r.by[a].off); return own.some((a) => r.by[a].path) && !r.n.includes(':') ? [...FREE, 'harness'] : own }
 /** 在这个工作区、交给这个 Agent 时能用哪些。同名的，工作区自己的那份在前 */
 function skillsFor(a, ws) { const l = (S.sk?.l ?? []).filter((r) => (!r.ws || r.ws === ws) && usable(r).includes(a)), own = new Set(l.filter((r) => r.ws).map((r) => r.n)); return [...l.filter((r) => r.ws), ...l.filter((r) => !r.ws && !own.has(r.n))] }
-const hasSkill = (n, c = chat()) => { const a = crew(c)[0]; return FREE.includes(a) && skillsFor(a, c ? c.ws : S.ws).some((r) => r.n === n) }
+const hasSkill = (n, c = chat()) => { const a = crew(c)[0]; return !!a && skillsFor(a, c ? c.ws : S.ws).some((r) => r.n === n) }
 /** 已经选好的那个。换成没有它的 Agent 时先不带，换回来还在 */
 const skillOn = (c = chat()) => { const n = S.skc[key()]; return n && !c?.run && (!S.sk || hasSkill(n, c)) ? n : undefined }
 
-/* 插件页左上角的切换 */
-const kinds = () => seg(T('显示'), [['plug', T('插件')], ['skill', T('技能')]], S.kind, (k) => { S.kind = k; S.pq = S.skq = ''; if (k === 'skill') askSkills(); draw() })
-const agentPics = (l) => { const t = l.map((a) => WHO[a]).join(T('、')); return h('i', { class: 'who', role: 'img', 'aria-label': t, title: t }, l.map((a) => logo(a, 16))) }
-const skillAt = () => { const l = S.sk?.l ?? []; return l.find((x) => skillKey(x) === S.skl) ?? (narrow() ? undefined : l.find((x) => !x.ws) ?? l[0]) }
-function skillView() {
-  const all = S.sk?.l ?? [], q = (S.skq ?? '').trim().toLowerCase(), l = all.length < LOTS || !q ? all : all.filter((r) => `${r.n}\n${r.x}`.toLowerCase().includes(q)), r = skillAt(), thin = narrow(), lost = S.sk?.lost ?? [], helper = ready(S.set.to) ? S.set.to : FREE.find(ready), again = btn(T('重试'), () => { askSkills(); draw() }, '', { disabled: !!S.skb })
-  const row = (x) => { const ok = usable(x), bad = FREE.some((a) => x.by[a]?.bad); return oneOf(skillKey(x), x === r, 't' + (ok.length || bad ? '' : ' of'), () => { S.skl = skillKey(x); draw() }, h('span', { title: x.n }, x.n), bad ? dot(T('无法读取'), 'r') : ok.length ? agentPics(ok) : h('small', null, T('已停用'))) }
-  const part = (t, k) => k.length ? [h('h2', { key: 'h' + t }, t), k.map(row)] : null, none = S.sk && !all.length && vacant(ic('book', 22), lost.length ? T('无法读取技能') : T('还没有技能'), lost.length ? T`无法读取 ${lost.map((a) => WHO[a]).join(T('、'))} 的技能。` : [T('技能是写好的做法和要求，Agent 会在需要时使用。'), T('放在 ~/.claude/skills 或 ~/.codex/skills 中的技能会显示在这里。')], lost.length ? again : helper ? btn(T`让 ${WHO[helper]} 编写`, () => writeSkill(helper)) : null)
-  return [thin && r ? null : lists(T('技能'), [pgHead(T('插件')), kinds(), all.length < LOTS ? null : sift('xq', T('搜索技能'), S.skq, (v) => { S.skq = v })],
-    part(T('所有工作区'), l.filter((x) => !x.ws)), [...new Set(l.map((x) => x.ws).filter(Boolean))].map((w) => part(T`仅“${nm(w)}”`, l.filter((x) => x.ws === w))),
-    !S.sk ? h('p', { key: 'wait', class: 'nil', role: 'status' }, h('i', { class: 'sp' }), T('正在读取')) : all.length && !l.length ? h('p', { key: 'none', class: 'nil' }, T('没有匹配的技能')) : null, all.length && lost.length ? h('p', { key: 'lost', class: 'nil' }, T`无法读取 ${lost.map((a) => WHO[a]).join(T('、'))} 的技能。`, h('button', { type: 'button', class: 'tb1', disabled: !!S.skb, onclick: () => { askSkills(); draw() } }, T('重试'))) : null, thin ? none : null),
-    r ? sheet('sk:' + skillKey(r), skillInfo(r)) : thin ? null : sheet('sk:', none || null)]
-}
+const skillAt = () => { const l = S.sk?.l ?? []; return l.find((x) => skillKey(x) === S.skl) }
 /** 还没有技能时，把要写的事放进输入框，内容和发不发由你 */
 function writeSkill(a) { fresh(); S.pin.new = [a]; S.draft.new = T('编写一个技能，用于：'); draw() }
 const folderOf = (p) => p.split('/').slice(0, -1).join('/'), shortOf = (r, p) => r.ws && p.startsWith(r.ws + '/') ? folderOf(p).slice(r.ws.length + 1) : tilde(folderOf(p))
 function skillInfo(r) {
   const ok = usable(r), bad = FREE.filter((a) => r.by[a]?.bad), has = FREE.filter((a) => r.by[a]), helper = ready(S.set.to) ? S.set.to : FREE.find(ready), why = bad.map((a) => ok.length ? T`${WHO[a]} 无法读取：${C(r.by[a].bad)}` : T`无法读取：${C(r.by[a].bad)}`).join(T('。'))
-  const at = (a) => { const { path: p, off } = r.by[a]; return h('div', { class: 'rw' }, logo(a, 18), h('div', null, WHO[a], h('small', { class: off ? '' : 'mo1', title: p }, off ? T('已停用') : p ? shortOf(r, p) : '')), p ? icb('folder', T('在访达中显示'), () => post({ c: 'show', path: p })) : null) }
-  return [pgHead(r.n, why || (r.ws ? T`仅用于“${nm(r.ws)}”` : T('适用于所有工作区')), { i: ic('book', 22), g: 1, k: why ? 'bad' : undefined }, bad.length && helper ? btn(T`让 ${WHO[helper]} 修复`, () => mendSkill(r, bad[0], helper)) : null, ok.length ? btn(T('在新对话中使用'), () => useSkill(r), 'pr') : null),
-    r.x ? h('p', { class: 'des' }, r.x) : null, h('h2', null, ok.length ? T('可用于') : T('位置')), h('div', { class: 'gc' }, has.map(at)), r.two ? h('p', { class: 'fo0' }, T('两份内容不同，Claude Code 和 Codex 各用自己的那一份。')) : null]
+  const from = r.two && has.includes(S.skw) ? S.skw : has.find((a) => r.by[a].path && !r.by[a].bad) ?? has[0], p = r.by[from]?.path, x = p && skillText(p)
+  return [pgHead(r.n, why || (!ok.length ? T('已停用') : r.ws ? T`仅用于“${nm(r.ws)}”` : T('适用于所有工作区')), { k: why ? 'bad' : undefined }, bad.length && helper ? btn(T`让 ${WHO[helper]} 修复`, () => mendSkill(r, bad[0], helper)) : null, ok.length ? btn(T('在新对话中使用'), () => useSkill(r), 'pr') : null, p ? moreOf('sm', [['folder', T('在访达中显示'), () => post({ c: 'show', path: p })]]) : null),
+    r.x ? h('p', { class: 'des' }, r.x) : null, r.two ? h('div', { class: 'skw' }, h('p', null, T('两份内容不同，各自使用自己的那一份。')), seg(T('查看哪一份'), has.map((a) => [a, WHO[a]]), from, (a) => { S.skw = a; draw() })) : null,
+    x ? h('div', { key: p, class: 'md skt' }, md(x.replace(/^\s*# .*\n+/, ''), () => {})) : x === null ? h('p', { class: 'nil', role: 'status' }, h('i', { class: 'sp' }), T('正在读取')) : null]
 }
+/** 技能写了什么，点开时才读 */
+function skillText(p) { const l = S.skx ??= {}; if (l[p] === undefined) { l[p] = null; post({ c: 'skill', do: 'read', p }) } return l[p] }
 /** 开一个新对话，技能已经选好。现在选的 Agent 没有它，就换成有的那个 */
 function useSkill(r) { const l = usable(r); fresh(r.ws); if (!l.includes(crew()[0])) S.pin.new = [l.find(ready) ?? l[0]]; S.skc.new = r.n; draw() }
 /** 只把要做的事写进输入框，发不发由你 */
@@ -41,7 +32,7 @@ function mendSkill(r, a, helper) { fresh(r.ws); S.pin.new = [helper]; delete S.s
 const SLASH = /^\/([\p{L}\p{N}_.:-]*)$/u
 /** 单子上现在有哪些：名字开头对得上的在前，再是名字里有的、说明里有的。还没读到是 undefined */
 function slashList(c = chat()) {
-  const m = SLASH.exec(S.draft[key()] ?? ''), a = crew(c)[0]; if (!m || c?.run || !FREE.includes(a)) return []; if (!S.sk) return
+  const m = SLASH.exec(S.draft[key()] ?? ''), a = crew(c)[0]; if (!m || c?.run) return []; if (!S.sk) return
   const q = m[1].toLowerCase(), rank = (r) => { const n = r.n.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : r.x.toLowerCase().includes(q) ? 2 : 3 }
   return skillsFor(a, c ? c.ws : S.ws).map((r) => [rank(r), r]).filter(([k]) => k < 3).sort((x, y) => x[0] - y[0]).map(([, r]) => r)
 }

@@ -73,7 +73,7 @@ html,body,#app{height:100%}body{margin:0;overflow:hidden;overscroll-behavior:non
 /* 问你、收尾、放回去 */
 .ap .bt.q{height:auto;min-height:32px;padding:0 7px;box-shadow:none;font-weight:400;color:var(--md);white-space:normal;text-align:left}.bt.q:hover{background:none;color:var(--tx);text-decoration:underline;text-decoration-color:var(--ed);text-underline-offset:4px}
 .wr{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}.wr p{flex:1 1 260px;margin:0;font-size:14px;color:var(--md);overflow-wrap:anywhere}.wr small{display:block;font-size:13px;color:var(--sf)}.en.bk b{min-width:0;font-weight:500;white-space:normal}.ap .fl:disabled{opacity:.5;cursor:default;background:var(--hv)}
-.ys{display:flex;flex-wrap:wrap;gap:6px;margin:6px 4px 3px;padding:9px 0 3px;border-top:1px solid var(--ln)}.ys>small{flex:1 0 100%;padding:0 6px;font-size:13px;color:var(--sf)}.ap .ys .fc{height:28px;padding:0 8px 0 10px;background:var(--hv);font:var(--mo)}.ys .fc:hover{color:var(--tx)}
+.ys{display:flex;flex-wrap:wrap;gap:6px;margin:6px 4px 3px;padding:9px 0 3px;border-top:1px solid var(--ln)}.ys>small{flex:1 0 100%;padding:0 6px;font-size:13px;color:var(--sf)}.ap .ys .fc{height:28px;padding:0 8px 0 10px;background:var(--hv);font:var(--mo)}.ap .ys .fc.sy{font-family:inherit}.ys .fc:hover{color:var(--tx)}
 /* 回到最新，新对话页的提示 */
 .ap .dwn{position:absolute;top:-44px;left:50%;z-index:2;margin-left:-16px;border-radius:50%;background:var(--pop);color:var(--tx);box-shadow:0 0 0 1px var(--ed),0 6px 18px -6px rgba(0,0,0,.4);animation:fi .15s ease-out}.cw.nw .hn{margin-top:20px}.hn .rw:first-child{border-top:0}
 /* 找对话，看大图 */
