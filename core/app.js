@@ -252,7 +252,7 @@ export class App {
     if (m.do === 'look') return this.links(); if (m.do === 'add' && m.x !== undefined) m = { ...m, ...guess(m.x, Object.values(this.wires ?? {}).flatMap((l) => (l ?? []).map((y) => y.n))) }; const say = (bad) => this.emit({ e: 'link', do: m.do, n: m.n, bad }), at = (a) => this.wires?.[a]?.find((x) => x.n === m.n), go = (a, f, ...r) => LINK[a][f](this.bins[a], this.env, m.n, ...r)
     const mute = (on) => { const s = new Set(this.set.mute); if (on) s.delete(m.n); else s.add(m.n); this.set.mute = [...s]; this.keepSet() }, all = FREE.filter((a) => this.bins[a])
     if (m.do === 'add') {
-      const { to, bad } = linkOf(m), who = all.filter((a) => m.to?.includes(a)); if (bad) return say(bad); if (!who.length) return say('请选择至少一个 Agent'); if (all.some(at)) return say('已有同名的连接器'); if (m.x !== undefined && Object.values(this.wires ?? {}).some((l) => l?.some((y) => to.url ? y.to.url === to.url : y.to.cmd?.join(' ') === to.cmd.join(' ')))) return say('已经添加过这个连接器'); if (to.url && !await signs(to.url)) return say(NOSIGN)
+      const { to, bad } = linkOf(m), who = all.filter((a) => m.to?.includes(a)); if (bad) return say(bad); if (!who.length) return say('请选择至少一个 Agent'); if (all.some(at)) return say('已有同名的连接器'); if (m.x !== undefined && Object.values(this.wires ?? {}).some((l) => l?.some((y) => y.own && (to.url ? y.to.url === to.url : y.to.cmd?.join(' ') === to.cmd.join(' '))))) return say('已经添加过这个连接器'); if (to.url && !await signs(to.url)) return say(NOSIGN)
       for (const a of who) { const x = await go(a, 'add', to); if (x) { await this.links(); return say(`无法添加到 ${NAME[a]}：${x}`) } } mute(true); await this.links(); return say()
     }
     if (m.do === 'turn' && all.includes(m.a)) {

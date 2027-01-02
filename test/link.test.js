@@ -38,6 +38,10 @@ test.describe('连接器', { concurrency: 4 }, () => {
   it('从一行添加：同一个不能加两次', async ({ app }) => {
     await step(app, { do: 'look' }); const r = await step(app, { do: 'add', x: CMD, to: ['claude'] }); assert.equal(r.bad, undefined); assert.equal(r.l.length, 1); assert.match((await step(app, { do: 'add', x: CMD, to: ['claude'] })).bad, /已经添加过/)
   })
+  it('插件或账号带来的同一个地址，不算添加过', async ({ app }) => {
+    const s = await fakeLogin('dcr'), has = { n: 'plugin:x:notion', st: 'login', tools: 0, own: false, to: { url: s.url } }
+    try { await step(app, { do: 'look' }); app.wires.claude.push(has); const r = await step(app, { do: 'add', x: s.url, to: ['claude', 'codex'] }), n = r.l[0].n; assert.equal(r.bad, undefined); assert.deepEqual([r.at(n).claude.st, r.at(n).codex.st], ['login', 'login']); assert.match((await step(app, { do: 'add', x: s.url, to: ['codex'] })).bad, /已经添加过/) } finally { s.close() }
+  })
   it('加一次两家都有；关掉、打开、移除都写回去', async ({ app, root }) => {
     const toml = () => readFileSync(join(root, 'codex/config.toml'), 'utf8'), json = () => JSON.parse(readFileSync(join(root, 'cfg/.claude.json'), 'utf8')).mcpServers ?? {}
     let r = await step(app, { do: 'look' }); assert.deepEqual(r.l, [])
