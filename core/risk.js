@@ -43,6 +43,71 @@ export function ships(cmd, deep = 0) {
   })
 }
 
+/** 一条命令拆成几串，每串是用 | 接起来的几段。$( )、反引号和 <( ) 里下载了东西的，换成 HOT。写进文件的长段文字（heredoc）不算命令，除非交给 sh */
+const HOT = '\u0001', GET = /^(?:\S*\/)?(?:curl|wget|aria2c)(?=\s|$)/
+function flow(cmd, deep = 0) {
+  const s = cmd.replace(/<<-?\s*(["']?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2(?=\n|$)/g, (m, q, tag, rest, i, all) => /(?:^|[\s/])(?:ba|z|da|k)?sh(?:\s+-s)?\s*$/.test(all.slice(0, i)) ? '\n' + m.slice(m.indexOf('\n')) : rest), out = [[]]; let w = '', q = '', lost = 0
+  const cut = (on) => { if (w.trim()) out.at(-1).push(w.trim()); w = ''; if (!on) out.push([]) }
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i], n = s[i + 1]
+    if (c === '\\' && q !== "'") { w += n === '\n' ? ' ' : c + (n ?? ''); i++; continue }
+    const sub = q !== "'" && (c === '`' || (c === '$' && n === '(')), pipe = !q && c === '<' && n === '('
+    if ((sub || pipe) && lost < 20) { // 没有收尾的太多，就不再一个个找
+      const end = c === '`' ? s.indexOf('`', i + 1) : close(s, i + 1)
+      if (end > 0) { const x = s.slice(i + (c === '`' ? 1 : 2), end), l = deep < 5 ? flow(x, deep + 1) : [[x]]; out.unshift(...l); w += l.flat().some((y) => GET.test(y.replace(LEAD, ''))) ? HOT : '_'; i = end; continue }
+      lost++
+    }
+    if (q) { if (c === q) q = ''; w += c; continue }
+    if (c === '"' || c === "'") { q = c; w += c; continue }
+    if (c === '&' && (s[i - 1] === '>' || n === '>')) { w += c; continue }
+    if (c === '|' && n !== '|') { if (n === '&') i++; cut(true); continue }
+    if (/[;|&\n(){}]/.test(c)) { if (n === c) i++; cut() } else w += c
+  }
+  cut(); return out.filter((l) => l.length)
+}
+/** 一段命令 → { c 命令名, a 参数, to 写进哪些文件, from 从哪个文件读进来 } */
+function seg(x) {
+  const l = x.replace(LEAD, '').match(/(?:\\.|"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'\\])+/g) ?? [], a = [], to = []; let from
+  const bare = (w) => w?.replace(/\\(.)|["']/g, '$1')
+  for (let i = 0; i < l.length; i++) { const m = /^(?:\d*|&)(>>?|<)(?!<)(&?)\|?(.*)$/s.exec(l[i]); if (!m) { a.push(bare(l[i])); continue } const f = bare(m[3] || l[++i]); if (m[2] || !f) continue; if (m[1] === '<') from = f; else to.push(f) }
+  const c = a.shift() ?? ''; if (c === 'tee') to.push(...a.filter((w) => w[0] !== '-')); return { c, a, to, from }
+}
+/** 它运行的是什么：'-' 是接进来的内容，其余是文件名或写在命令里的代码 */
+function runs(c, a) {
+  if (c === 'eval') return a.join(' '); if (c === 'source' || c === '.') return a[0]
+  if (!/^(?:\S*\/)?(?:(?:ba|z|da|k|fi)?sh|python[\d.]*|node|ruby|perl|php|osascript)$/.test(c)) return /^\w+=/.test(c) ? '' : c
+  const sh = /sh$/.test(c)
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === '/dev/stdin' || a[i][0] !== '-') return a[i] === '/dev/stdin' ? '-' : a[i]; if (a[i] === '-' || (sh && /^-[a-z]*s$/.test(a[i]))) return '-'
+    if (sh && /^-[a-z]*o$/.test(a[i])) i++; else if (sh ? /^-[a-z]*c$/.test(a[i]) : /^-(?:[a-zA-Z]*[cemnpr]$|-(?:eval|print|version|help)\b)/.test(a[i])) return a[i + 1] ?? ''
+  }
+  return '-'
+}
+/** 下载用的命令把东西存成了什么文件 */
+function saved(c, a) {
+  const w = /wget$/.test(c), out = [], url = a.findLast((x) => /^\w+:\/\//.test(x)) ?? a.findLast((x) => x[0] !== '-'), name = url?.replace(/[?#].*/, '').split('/').at(-1)
+  for (let i = 0; i < a.length; i++) { const m = /^--output(?:-document)?(?:=(.*))?$/.exec(a[i]) ?? (w ? /^-[a-zA-Z]*O(.+)?$/ : /^-[a-zA-Z]*o(.+)?$/).exec(a[i]); if (m) out.push(m[1] ?? a[i + 1]) }
+  if (w ? !out.length : a.some((x) => /^(?:-[a-zA-Z]*O[a-zA-Z]*|--remote-name(?:-all)?)$/.test(x))) out.push(name); return out
+}
+/** 下载来的东西直接拿去运行：接进 sh、写在 $( ) 里，或者存成文件后在同一条命令里跑。分两条命令做的认不出来 */
+export function brings(cmd, deep = 0) {
+  const have = new Set(), f = (x) => String(x ?? '').replace(/^\.\//, ''), keep = (l) => l.filter((x) => x && x !== '-').forEach((x) => have.add(f(x)))
+  for (const line of flow(String(cmd ?? '').slice(0, 20000))) {
+    let got = false
+    for (const x of line) {
+      const sub = SHELL.exec(x.replace(LEAD, ''))?.[2]; if (sub !== undefined && deep < 3 && brings(sub, deep + 1)) return true
+      const { c, a, to, from } = seg(x); if (GET.test(c)) { got = true; keep([...saved(c, a), ...to]); continue }
+      if (from && have.has(f(from))) got = true; const r = runs(c, a); if (r === '-' ? got : r?.includes(HOT) || have.has(f(r))) return true; if (got) keep(to)
+    }
+  }
+  return false
+}
+/** 命令用 > 和 tee 写哪些文件。换过文件夹、名字里有变量或通配符的说不准，不算 */
+export function outs(cmd) {
+  const l = flow(String(cmd ?? '').slice(0, 20000)).flat().map(seg); if (l.some(({ c }) => /^(?:cd|pushd|popd)$/.test(c))) return []
+  return [...new Set(l.flatMap(({ to }) => to))].filter((x) => !/[$*?[\]{}~\u0001]|^\/dev\/|^-$/.test(x)).slice(0, 8)
+}
+
 /** 放密钥的文件：.env、证书、SSH 私钥。.env.example 这类是给人看的样子，不算 */
 const KEY = /(?:^|\/)(?:\.env(?:\.[^/]+)?|[^/]+\.(?:pem|p12|pfx)|id_(?:rsa|dsa|ecdsa|ed25519)|\.ssh\/[^/]+)$/i, SAMPLE = /\.(?:example|sample|template|dist)$/i
 export const secret = (p) => (KEY.test(p) || /\.key$/i.test(p)) && !SAMPLE.test(p)
@@ -58,9 +123,9 @@ export function risk(cmd) {
   return l.length ? { l, hot: [...hot].slice(0, 12) } : undefined
 }
 
-const MUST = { del: '删除文件', drop: '丢弃改动', out: '发布到外部', root: '使用管理员权限', key: '涉及密钥文件的操作' }, told = (k) => k && `${MUST[k]}不会自动批准，每次都由你决定。`
+const MUST = { del: '删除文件', drop: '丢弃改动', out: '发布到外部', root: '使用管理员权限', key: '涉及密钥文件的操作', get: '下载后直接运行的命令' }, told = (k) => k && `${MUST[k]}不会自动批准，每次都由你决定。`
 /** 除了完全权限，每次都要你点头的命令。返回卡片上的一句话，不用的返回 undefined。只读的命令先用 justReads 放过去 */
-export function must(cmd) { const x = String(cmd ?? ''); return told(RULES.find(([k, re]) => x.search(re) >= 0 || (k === 'out' && ships(x).length))?.[0] ?? (names(x) ? 'key' : undefined)) }
+export function must(cmd) { const x = String(cmd ?? ''); return told(RULES.find(([k, re]) => x.search(re) >= 0 || (k === 'out' && ships(x).length))?.[0] ?? (names(x) ? 'key' : brings(x) ? 'get' : undefined)) }
 /** 动到密钥文件的，不管是改文件还是跑命令。返回的话跟 must 一样 */
 export const keyed = ({ files = [], command }) => told(files.some(secret) || names(command) ? 'key' : undefined)
 /** 自动审查没有批准，说成一句话 */
