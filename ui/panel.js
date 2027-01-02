@@ -57,7 +57,7 @@ function noteAdd() { const n = S.note; if (!n?.x.trim()) return; const { r, n: _
 const noteBox = () => h('div', { key: 'nb', class: 'nb' }, h('textarea', { id: 'nt', rows: 1, 'aria-label': T('意见'), placeholder: T('说明需要修改的地方'), value: S.note.x, oninput: (e) => { S.note.x = e.target.value; draw() }, onkeydown: (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); noteAdd() } if (e.key === 'Escape') { e.stopPropagation(); S.note = null; draw() } } }), h('div', { class: 'bs' }, h('button', { class: 'bt', onclick: () => { S.note = null; draw() } }, T('取消')), h('button', { class: 'bt pr', disabled: !S.note.x.trim(), onclick: noteAdd }, T('添加意见'))))
 /** 意见写在哪一处 */
 const spot = (n) => n.e ?? (n.l ? T`${n.old ? T('修改前 ') : ''}第 ${n.l} 行` : '')
-const noteList = (l, drop) => h('div', { class: 'ctx' }, l.map((n, i) => h('span', { title: n.x }, h('b', null, base(n.p)), spot(n), h('i', null, n.x), drop ? h('button', { type: 'button', 'aria-label': T`移除意见：${n.x}`, onclick: () => drop(i) }, ic('x', 13)) : null)))
+const noteList = (l, drop) => h('div', { key: 'ctx', class: 'ctx' }, l.map((n, i) => h('span', { title: n.x }, h('b', null, base(n.p)), spot(n), h('i', null, n.x), drop ? h('button', { type: 'button', 'aria-label': T`移除意见：${n.x}`, onclick: () => drop(i) }, ic('x', 13)) : null)))
 
 /* 改动 */
 /** 一删一加挨着的两行，只标出真正不一样的那一截 */

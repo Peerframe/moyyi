@@ -49,7 +49,7 @@ function slashed(v) { if (SLASH.test(v)) { if (S.menu !== 'skill') { S.menu = 's
 function takeSkill(r) { S.skc[key()] = r.n; S.draft[key()] = ''; S.menu = null; draw(); focus() }
 function skillMenu(c) {
   const l = S.menu === 'skill' ? slashList(c) : []; if (l && !l.length) return null
-  return h('div', { class: 'pw cxw' }, h('div', { class: 'po skp', id: 'skp', role: 'listbox', 'aria-label': T('技能') }, !l ? h('p', { class: 'po0 md0' }, h('i', { class: 'sp' }), T('正在读取')) : l.map((r, i) => { const on = i === Math.min(S.ski ?? 0, l.length - 1); return h('button', { key: skillKey(r), type: 'button', class: 'mi' + (on ? ' on' : ''), id: on ? 'sko' : undefined, role: 'option', 'aria-selected': String(on), onclick: () => takeSkill(r) }, ic('book', 16), h('b', null, r.n), h('span', { title: r.x }, r.x)) })))
+  return h('div', { key: 'skm', class: 'pw cxw' }, h('div', { class: 'po skp', id: 'skp', role: 'listbox', 'aria-label': T('技能') }, !l ? h('p', { class: 'po0 md0' }, h('i', { class: 'sp' }), T('正在读取')) : l.map((r, i) => { const on = i === Math.min(S.ski ?? 0, l.length - 1); return h('button', { key: skillKey(r), type: 'button', class: 'mi' + (on ? ' on' : ''), id: on ? 'sko' : undefined, role: 'option', 'aria-selected': String(on), onclick: () => takeSkill(r) }, ic('book', 16), h('b', null, r.n), h('span', { title: r.x }, r.x)) })))
 }
 /** 单子开着时的按键。用掉了就返回 true */
 function slashKeys(e, c) {
