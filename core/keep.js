@@ -1,13 +1,12 @@
-// 用哪个版本的 claude 和 codex。moyyi 自己留一份正在用的，别家自己更新了也不受影响；
+// 用哪个版本的 claude 和 codex。Moyyi 自己留一份正在用的，别家自己更新了也不受影响；
 // 看到电脑上有新版，先带着你的插件试一遍，合得上才让你换，换了也能退回来。
 // 复制走的是苹果文件系统的“写时复制”，刚复制时不占地方；电脑上那份更新以后，留着的旧版才占，一个约 300 MB。
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { AG, FREE, installed, newer } from './agents.js'
-import { find } from './util.js'
 import { trial } from './trial.js'
-import { ask, version } from './util.js'
+import { ask, find, version, wider } from './util.js'
 
 /** 要整个带走的是哪个文件夹：Codex 桌面版自带的一套，或者 npm 装的那个包；别的就是单个文件 */
 const whole = (r) => /^(.*\/codex-cli)\/CodexCLI\.app\//.exec(r)?.[1] ?? /^(.*?\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(r)?.[1] ?? r
@@ -26,6 +25,8 @@ export class Keep {
       delete this.rec[a]; return [a, (await installed(a, this.path, this.env))?.bin] // 你卸掉了，留着的也不用
     }))))
   }
+  /** 没装的，再找一遍：可能刚在终端里装好 */
+  async seek(l) { this.path = this.env.PATH = wider(this.path); return Object.fromEntries(await Promise.all(l.map(async (a) => [a, (await installed(a, this.path, this.env))?.bin]))) }
   /** 留一份。复制过去跑不起来的（少见的装法）就不留，直接用电脑上那个 */
   async take(a, { bin, v }) {
     if (!v) return; const d = join(this.dir, `${a}-${v}`), r = realpathSync(bin), src = whole(r), top = join(d, src === r ? AG[a].cmd : basename(src)), to = src === r ? top : join(top, relative(src, r)), ok = async () => version(await ask(to, ['--version'], this.env, this.ac.signal)) === v

@@ -32,9 +32,9 @@ test.describe('插件', { concurrency: 4 }, () => {
   it('做完一轮告诉插件：改了什么、接着轮到谁', async ({ app, ws, talk, done, until }) => {
     const p = await plug(app, '记下来', LOG), c = await done(await talk('帮我修好')); await until(() => logged(app, p).some((x) => x.k === 'after')); const t = logged(app, p).find((x) => x.k === 'after'); assert.equal(t.how, 'done'); assert.deepEqual(t.files.map((f) => f.path), [join(ws, 'hero.css')]); assert.match(t.said, /首屏空白修好了/); assert.equal(t.chat, c.t)
   })
-  it('每分钟叫一次，知道谁在等你、等了多久；能提醒', async ({ app, talk, done, until }) => {
+  it('每分钟叫一次，知道谁在等你、等了多久；能提醒', async ({ app, talk, done, ask, until }) => {
     const p = await plug(app, '等我超过 10 分钟，就提醒我', "export const minute = async (i, m) => { const l = i.waiting.filter((w) => w.minutes >= 10 && !m.state[w.chat]); for (const w of l) { m.state[w.chat] = 1; m.notify(`“${w.chat}”等你 ${w.minutes} 分钟了`) } }"); assert.equal(p.st, 'ok', p.why)
-    const c = await done(await talk('帮我修好')), t = app.since.get(c.id), tips = () => app.ev.filter((m) => m.e === 'tip'); app.minute(t + 5 * 6e4); app.minute(t + 12 * 6e4); await until(() => tips().length); app.minute(t + 13 * 6e4); await new Promise((r) => setTimeout(r, 300)); assert.deepEqual(tips().map((m) => [m.t, m.x]), [['等我超过 10 分钟，就提醒我', '“帮我修好”等你 12 分钟了']])
+    const c = await talk('删掉 old'), t = (await ask(c), app.since.get(c.id)), tips = () => app.ev.filter((m) => m.e === 'tip'); app.minute(t + 5 * 6e4); app.minute(t + 12 * 6e4); await until(() => tips().length); app.minute(t + 13 * 6e4); await new Promise((r) => setTimeout(r, 300)); assert.deepEqual(tips().map((m) => [m.t, m.x]), [['等我超过 10 分钟，就提醒我', '“删掉 old”等你 12 分钟了']])
   })
 })
 test.describe('加插件', { concurrency: 4 }, () => {
@@ -59,7 +59,7 @@ test.describe('加插件', { concurrency: 4 }, () => {
   })
   it('它的文件夹打不开：算它没跑成，不连累对话', async ({ app, talk, done, until }) => { const p = await plug(app, '记下来', LOG); writeFileSync(app.plugs.at(p, 'data'), ''); const c = await done(await talk('你好')); await until(() => p.bad); assert.equal(c.items.length, 2) })
   it('没试过的，换不上去', async ({ app }) => { const p = await plug(app, 'x', 'export const before = async () => {}'), old = app.plugs.code(p, 'live.mjs'); writeFileSync(app.plugs.at(p, 'draft/index.mjs'), 'export const before = async () => { throw 1 }'); app.plugs.use(p); assert.equal(app.plugs.code(p, 'live.mjs'), old) })
-  it('关掉就不再听；重开 moyyi 还是原来的样子', async ({ app, open, talk, done }) => { const p = await plug(app, '记下来', LOG); app.plugs.off(p); await done(await talk('帮我修好')); assert.ok(!existsSync(app.plugs.at(p, 'data/log'))); app.plugs.use(p); app.quit(); const b = open(); assert.deepEqual(b.plugs.view().map((x) => [x.t, x.on, x.st]), [['记下来', true, 'ok']]); assert.equal(b.plugs.live('after').length, 1) })
+  it('关掉就不再听；重开 Moyyi 还是原来的样子', async ({ app, open, talk, done }) => { const p = await plug(app, '记下来', LOG); app.plugs.off(p); await done(await talk('帮我修好')); assert.ok(!existsSync(app.plugs.at(p, 'data/log'))); app.plugs.use(p); app.quit(); const b = open(); assert.deepEqual(b.plugs.view().map((x) => [x.t, x.on, x.st]), [['记下来', true, 'ok']]); assert.equal(b.plugs.live('after').length, 1) })
   it('删掉：连它存的东西一起挪走，由窗口放进废纸篓', async ({ app, root, until }) => { await app.do({ c: 'plug', do: 'make', t: '记一次数' }); const p = mine(app), c = app.chats.get(p.chat); await until(() => c.items.at(-1).k === 'end'); await app.do({ c: 'del', id: c.id }); const m = app.ev.find((x) => x.e === 'trash'); assert.ok(existsSync(join(m.path, 'draft/index.mjs'))); assert.ok(m.path.startsWith(join(root, 'data/removed'))); assert.equal(app.plugs.all.length, 0) })
   it('写插件的人能换：选 Codex 就由 Codex 写', async ({ app, until }) => { await app.do({ c: 'plug', do: 'make', t: '记一次数', to: 'codex' }); const c = app.chats.get(mine(app).chat); await until(() => c.items.at(-1).k === 'end'); assert.deepEqual(who(c), ['me', 'codex', 'end']) })
 })

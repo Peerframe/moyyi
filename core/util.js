@@ -1,6 +1,6 @@
 import { accessSync, constants, existsSync } from 'node:fs'
-import { execFile } from 'node:child_process'
-import { homedir } from 'node:os'
+import { execFile, spawn } from 'node:child_process'
+import { homedir, tmpdir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 
 const H = homedir()
@@ -15,15 +15,16 @@ export function find(cmd, path) {
   for (const d of path.split(delimiter)) { const p = d && ok(join(d, cmd)); if (p) return p }
 }
 
+/** 常见的位置都补上。刚装好的程序，可能放在原来没有的文件夹里 */
+export const wider = (p) => [...new Set([...p.split(delimiter), ...EXTRA.filter((d) => existsSync(d))])].filter(Boolean).join(delimiter)
 /** 你平时在终端里用的 PATH，问一次登录 shell。问不到就用常见位置。 */
 export function shellPath() {
-  const join2 = (p) => [...new Set([...p.split(delimiter), ...EXTRA.filter((d) => existsSync(d))])].filter(Boolean).join(delimiter)
-  return new Promise((done) => execFile(process.env.SHELL || '/bin/zsh', ['-lic', 'printf "\\n@@%s@@" "$PATH"'], { timeout: 4000 }, (_e, out) => done(join2(/@@(.*)@@/.exec(out ?? '')?.[1] || process.env.PATH || ''))))
+  return new Promise((done) => execFile(process.env.SHELL || '/bin/zsh', ['-lic', 'printf "\\n@@%s@@" "$PATH"'], { timeout: 4000 }, (_e, out) => done(wider(/@@(.*)@@/.exec(out ?? '')?.[1] || process.env.PATH || ''))))
 }
 
 /**
  * 给 Agent 的环境。按量付费的密钥不传，免得悄悄扣钱，走的是会员登录。
- * 从别的 Agent 里打开 moyyi 时，也不把那边的设置带过来。
+ * 从别的 Agent 里打开 Moyyi 时，也不把那边的设置带过来。
  */
 export function cleanEnv(path, extra) {
   const env = {}
@@ -39,6 +40,13 @@ export function lines(stream, got) {
   let buf = ''
   stream.setEncoding('utf8').on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l[0] !== '{') continue; let m; try { m = JSON.parse(l) } catch { continue } got(m) } })
 }
+
+/** 开一下程序，问几句就关。f(p, ok) 自己收发；到时间没问到就算了，返回空 */
+export const talk = (bin, args, env, f, ms = 20000, cwd = tmpdir()) => new Promise((done) => {
+  let p, t; const ok = (v) => { clearTimeout(t); done(v); try { p.stdin.end(); process.kill(-p.pid, 'SIGTERM') } catch {} }
+  try { p = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'ignore'], detached: true }) } catch { return done() }
+  p.on('error', () => ok()); p.on('exit', () => ok()); p.stdin.on('error', () => {}); t = setTimeout(ok, ms); f(p, ok)
+})
 
 /** 版本号，带上 alpha 之类的尾巴 */
 export const version = (s) => /\d+\.\d+[\w.-]*/.exec(s ?? '')?.[0]

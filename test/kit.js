@@ -9,6 +9,7 @@ import { Plugs } from '../core/plug.js'
 import { Store } from '../core/store.js'
 import { locate } from '../core/agents.js'
 import { cleanEnv } from '../core/util.js'
+import { memory, purse } from '../core/vault.js'
 import { codexHome, fakeModel } from './fake-model.js'
 
 export const PATH = process.env.PATH + ":/opt/homebrew/bin:" + process.env.HOME + "/.local/bin", bins = { ...await locate(PATH, process.env), ...(process.env.TEST_CODEX ? { codex: process.env.TEST_CODEX } : {}) } // TEST_CODEX 指定用哪个 codex，新旧两版都要过
@@ -19,7 +20,7 @@ export const it = (name, fn) => test(name, { concurrency: true, skip: bins.claud
   const apps = []; let model; t.after(async () => { apps.forEach((a) => a.quit()); model?.close(); await new Promise((r) => setTimeout(r, 250)); rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) })
   model = await fakeModel(ws, join(root, 'cfg')); codexHome(join(root, 'codex'), model.url)
   const env = cleanEnv(PATH, { CLAUDE_CONFIG_DIR: join(root, 'cfg'), CODEX_HOME: join(root, 'codex'), ANTHROPIC_BASE_URL: model.url, CLAUDE_CODE_OAUTH_TOKEN: 'fake', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' })
-  const open = () => { const ev = [], a = new App({ store: new Store(join(root, 'data')), emit: (m) => ev.push(m), bins, env, plugs: new Plugs(join(root, 'data/plugins')) }); a.ev = ev; apps.push(a); return a }
+  const keys = purse(memory()), open = () => { const ev = [], a = new App({ store: new Store(join(root, 'data')), emit: (m) => ev.push(m), bins, env, plugs: new Plugs(join(root, 'data/plugins')), web: (u) => { ev.push({ e: 'web', u }); a.opens?.(u) }, logins: keys }); a.ev = ev; apps.push(a); return a }
   const until = async (f, ms = 20000) => { const t0 = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('等不到：' + f); await new Promise((r) => setTimeout(r, 20)) } }
   const app = open(); app.folder(ws)
   const talk = async (text, o = {}) => { const a = o.app ?? app; await a.do({ c: 'send', ws, text, ...o }); const c = o.id ? a.chats.get(o.id) : [...a.chats.values()].at(-1); return c }

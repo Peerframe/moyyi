@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { basename, extname, isAbsolute, join } from 'node:path'
+import { at } from './tree.js'
 
 const KIND = Object.fromEntries(Object.entries({ pic: 'png jpg jpeg gif webp svg avif heic bmp tif tiff', page: 'html htm', doc: 'md markdown txt rtf pdf doc docx csv xls xlsx ppt pptx', av: 'mp4 mov m4v webm mp3 m4a wav' }).flatMap(([k, l]) => l.split(' ').map((e) => [e, k])))
 // 写给 Agent 和工具看的，不算做出来的东西
@@ -43,10 +44,10 @@ export class Space {
   /** 现在有哪些，新的在前。后来又改过的，算在最后改它的那段对话里；你自己本来就有的文件，改了也不算 */
   list(chats) {
     const told = this.s.old.map((o) => ({ ...o, f: { p: o.p, made: 1 } })), all = new Map(), out = []
-    for (const c of chats) if (!c.plug) for (const z of c.items) if (z.k === 'ag') for (const f of z.files) if (!z.off?.includes(f.p) && good(f)) told.push({ f, at: z.at ?? c.at, id: c.id, z: z.id, j: z.job, a: z.a, ws: c.ws, t: c.t })
+    for (const c of chats) if (!c.plug) for (const z of c.items) if (z.k === 'ag') for (const f of z.files) if (!z.off?.includes(f.p) && good(f)) told.push({ f, at: z.at ?? c.at, id: c.id, z: z.id, j: z.job, a: z.a, ...(z.n && { who: z.n }), ws: c.ws, t: c.t, ...(c.tree?.dir && c.tree.n !== 0 && { in: at(c) }) })
     for (const { f, ...e } of told.sort((a, b) => a.at - b.at)) {
-      const at = (p) => isAbsolute(p) ? p : join(e.ws, p), p = at(f.p), was = all.get(p) ?? (f.was && all.get(at(f.was)))
-      if (f.was) all.delete(at(f.was)); if (f.gone) all.delete(p); else if (was || f.made) all.set(p, { ...e, p, born: f.made ? e.born ?? e.at : was.born, by: f.by, drew: f.drew })
+      const to = (p) => isAbsolute(p) ? p : join(e.in ?? e.ws, p), p = to(f.p), was = all.get(p) ?? (f.was && all.get(to(f.was)))
+      if (f.was) all.delete(to(f.was)); if (f.gone) all.delete(p); else if (was || f.made) all.set(p, { ...e, p, born: f.made ? e.born ?? e.at : was.born, by: f.by, drew: f.drew })
     }
     for (const x of all.values()) { const k = kind(x.p), s = k && !(this.s.off[x.p] >= x.born) && file(x.p); if (s) out.push({ ...x, k, m: Math.round(s.mtimeMs), n: this.name(x.p, k, s.mtimeMs), size: s.size }) }
     // Codex 画好以后常会再拷一份到工作区里，同一张只收工作区里的
@@ -63,7 +64,7 @@ export class Space {
   /** 对话要删了，东西还在，接着留在空间里 */
   keep(c, chats) {
     const mine = this.list(chats).filter((x) => x.id === c.id); if (!mine.length) return
-    const p = new Set(mine.map((x) => x.p)); this.s.old = [...this.s.old.filter((o) => !p.has(o.p)), ...mine.map(({ p, at, born, a, ws, t, j }) => ({ p, at, born, a, ws, t, j }))]; this.save()
+    const p = new Set(mine.map((x) => x.p)); this.s.old = [...this.s.old.filter((o) => !p.has(o.p)), ...mine.map(({ p, at, born, a, who, ws, t, j }) => ({ p, at, born, a, ...(who && { who }), ws, t, j }))]; this.save()
   }
 
   /** 工作区换了文件夹，记着的位置一起换。东西没跟着搬过去的，还认原来的位置 */
@@ -76,7 +77,7 @@ export class Space {
   /* 样子 */
   /** 一张小样子，big 是点开看的大的。返回 { url } 是图，{ x } 是文字（界面自己排），空的就是画不出来 */
   async peek(p, big) {
-    const s = file(p), e = ext(p); if (!s) return {}
+    const s = file(p), e = ext(p); if (!s) return { gone: true }
     try {
       if (TEXT.test(e)) return { x: body(head(p, Math.min(s.size, big ? 3e5 : 3000))) }
       if (TYPE[e] && s.size <= (big && e !== 'svg' ? 2e7 : 3e5)) return url(readFileSync(p), TYPE[e])

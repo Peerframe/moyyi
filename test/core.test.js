@@ -6,11 +6,11 @@ import { title } from '../core/app.js'
 import { it, running } from './kit.js'
 
 test.describe('跟 Claude Code 说话', { concurrency: 4 }, () => {
-  it('改文件：过程、改动、待确认', async ({ app, ws, talk, done, last, said }) => {
+  it('改文件：过程、改动', async ({ app, ws, talk, done, last, said }) => {
     const c = await done(await talk('帮我修好首屏，谢谢')), z = last(c)
     assert.equal(c.t, '帮我修好首屏'); assert.match(said(z), /修好了/); assert.deepEqual(z.parts.filter((p) => p.kind).map((p) => p.kind), ['run', 'edit'])
     assert.equal(z.files[0].p, 'hero.css'); assert.equal(z.files[0].add, 3); assert.ok(existsSync(join(ws, 'hero.css'))); assert.equal(z.asks.length, 0); assert.equal(z.live, false)
-    assert.equal(z.files[0].by, undefined); assert.equal(c.items.at(-1).k, 'end'); assert.equal(app.brief(c).wait, true); await app.do({ c: 'fine', id: c.id }); assert.equal(app.brief(c).wait, false)
+    assert.equal(z.files[0].by, undefined); assert.equal(c.items.at(-1).k, 'ag'); assert.equal(app.brief(c).wait, false); assert.equal(app.brief(c).new, 1); await app.do({ c: 'open', id: c.id }); assert.equal(app.brief(c).new, undefined)
   })
   it('删东西先问，允许才删', async ({ app, ws, talk, done, ask }) => {
     const c = await talk('删掉 old'), a = await ask(c); assert.equal(a.t, '请求删除文件'); assert.equal(a.code, 'rm -rf ./old'); assert.ok(existsSync(join(ws, 'old'))); assert.equal(app.brief(c).wait, true)
@@ -63,7 +63,7 @@ test.describe('跟 Claude Code 说话', { concurrency: 4 }, () => {
     const c = await talk('慢慢来', { perm: 'free' }); await until(() => running(ws)); await app.do({ c: 'set', perm: 'view' }); assert.equal(app.brief(c).perm, 'free'); await app.do({ c: 'stop', id: c.id }); await done(c); assert.equal(app.brief(c).perm, 'free'); assert.equal((await done(await talk('你好'))).perm, undefined)
   })
   it('命令改的、删的文件也列进改动', async ({ app, talk, done, ask, last }) => {
-    const c = await done(await talk('跑：echo 新的 > README.md && cp README.md copy.md')), f = last(c).files; assert.deepEqual(f.map((x) => [x.p, x.add, x.del, x.by]), [['README.md', 1, 1, 1], ['copy.md', 1, 0, 1]]); assert.equal(c.items.at(-1).k, 'end')
+    const c = await done(await talk('跑：echo 新的 > README.md && cp README.md copy.md')), f = last(c).files; assert.deepEqual(f.map((x) => [x.p, x.add, x.del, x.by]), [['README.md', 1, 1, 1], ['copy.md', 1, 0, 1]]); assert.equal(c.items.at(-1).k, 'ag')
     const d = await talk('删掉 old', { id: c.id }), a = await ask(d); await app.do({ c: 'answer', id: c.id, ask: a.id, ok: true }); await done(c); assert.deepEqual(last(c).files.map((x) => [x.p, x.gone]), [['old/a.txt', 1]])
   })
   it('没跑命令时，你自己改的不算在它头上', async ({ ws, model, talk, done, last, until }) => { const c = await talk('你好'); await until(() => model.seen.length); writeFileSync(join(ws, 'mine.txt'), '我写的'); await done(c); assert.deepEqual(last(c).files, []); assert.equal(c.items.at(-1).k, 'ag') })
@@ -82,8 +82,9 @@ test.describe('跟 Claude Code 说话', { concurrency: 4 }, () => {
     await talk('还在吗', { id: c.id }); assert.equal(app.chats.size, 0)
   })
   it('还没送出去就停下，马上停', async ({ app, talk, done, last }) => { const c = await talk('慢慢来'); await app.do({ c: 'stop', id: c.id }); const t = Date.now(); await done(c); assert.ok(Date.now() - t < 1500); assert.match(last(c).cut, /已停止/) })
-  it('同一个文件夹同时做两件事，各记各的，最后不留临时文件', async ({ app, ws, talk, done, until, last }) => {
-    const [a, b] = [await talk('慢慢来', { perm: 'free' }), await talk('帮我修好')]; await done(b); assert.ok(last(b).files.some((f) => f.p === 'hero.css')); const other = app.runs.get(a.id).snap, mine = app.snaps.get(ws); assert.equal(other, mine); await app.do({ c: 'stop', id: a.id }); await done(a); const d = mine.dir; assert.ok(existsSync(d)); app.quit(); assert.ok(!existsSync(d))
+  it('同一个文件夹的写任务排队，共用快照，最后不留临时文件', async ({ app, ws, talk, done, until, last }) => {
+    const [a, b] = [await talk('慢慢来', { perm: 'free' }), await talk('帮我修好')]; const mine = app.snaps.get(ws); assert.equal(app.runs.get(a.id).snap, mine); assert.ok(app.runs.get(b.id).waiting)
+    await app.do({ c: 'stop', id: a.id }); await done(a); await done(b); assert.ok(last(b).files.some((f) => f.p === 'hero.css')); const d = mine.dir; assert.ok(existsSync(d)); app.quit(); assert.ok(!existsSync(d))
   })
   it('文件夹太大比不了，照实说', async ({ ws, talk, done, last }) => { mkdirSync(join(ws, 'm')); for (let i = 0; i < 8100; i++) writeFileSync(join(ws, 'm', '' + i), ''); const c = await done(await talk('跑：echo 新 > README.md')); assert.equal(last(c).part, 1); const d = await done(await talk('你好')); assert.equal(last(d).part, undefined) })
   it('上次崩掉留下的文件状态，启动时清掉', async ({ open, root }) => { mkdirSync(join(root, 'data/snaps/s-old/objects'), { recursive: true }); writeFileSync(join(root, 'data/snaps/s-old/x'), 'x'); open(); assert.ok(!existsSync(join(root, 'data/snaps/s-old'))); assert.ok(existsSync(join(root, 'data/snaps'))) })
@@ -116,7 +117,10 @@ test('标题不写叫谁来做，只提到名字的不动', () => {
     ['让 Codex 去看看首屏', '看看首屏'],
     ['让 Codex 去掉首屏空白', '去掉首屏空白'],
     ['让 Claude Code 的名字加粗', '让 Claude Code 的名…'],
-    ['帮我修好首屏，谢谢', '帮我修好首屏']
+    ['帮我修好首屏，谢谢', '帮我修好首屏'],
+    ['修复 index.html 的空白。然后提交', '修复 index.html 的空…'],
+    ['Fix the blank area in index.html. Then test it', 'Fix the blank area in index.html'],
+    ['Refactor the settings page so it loads faster', 'Refactor the settings page so it…']
   ]) assert.equal(title(say), expected, say)
   for (const say of ['把 Codex 改成大写', 'Claude Code 来源在哪', '让 Codex 的名字加粗', '给 Codex 加个图标', '让 CodexX 改名', '然后改首屏', '让 Codex 检查']) {
     assert.equal(title(say), say)

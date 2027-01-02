@@ -1,4 +1,4 @@
-// 插件给 Agent 用的工具，从这里递过去。每一轮开一个本机套接字，用完就关；两家都用系统自带的 nc 接上，不开网络端口，也不多装东西。
+// Moyyi 自带的和插件的工具，都从这里递给 Agent。每一轮开一个本机套接字，用完就关；两家都用系统自带的 nc 接上，不开网络端口，也不多装东西。
 // 说的是 MCP：一行一条 JSON。
 import { randomBytes } from 'node:crypto'
 import { rmSync } from 'node:fs'

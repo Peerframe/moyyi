@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Back } from './back.js'
 import { why } from './util.js'
@@ -24,6 +24,8 @@ export class Store {
   drop(k) { clearTimeout(this.wait.get(k)?.t); this.wait.delete(k) }
   /** 图片单独放，对话文件不会越来越胖 */
   pic(id, name, data) { const d = join(this.dir, 'pics', id); mkdirSync(d, { recursive: true, mode: 0o700 }); writeFileSync(join(d, name), data, { mode: 0o600 }) }
+  /** 分叉时，图片跟着复制一份 */
+  twin(a, b) { const d = join(this.dir, 'pics', a); if (existsSync(d)) cpSync(d, join(this.dir, 'pics', b), { recursive: true }) }
   picAt(id, name) { return join(this.dir, 'pics', id, name) }
   seePic(id, name) { try { return readFileSync(this.picAt(id, name)) } catch {} }
   remove(id) { this.drop(id); if (this.bad.delete(id) && !this.bad.size) this.told?.(''); this.back.remove(id); rmSync(join(this.dir, 'chats', id + '.json'), { force: true }); rmSync(join(this.dir, 'pics', id), { recursive: true, force: true }) }

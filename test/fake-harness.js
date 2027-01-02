@@ -15,9 +15,11 @@ async function* stream(q, signal) {
   const bad = (kind, message) => ({ type: 'error', error: { kind, message, partialOutput: false, usage } })
   if (signal.aborted) return yield bad('cancelled', 'aborted')
   const us = q.messages.filter((m) => m.role === 'user' && text(m).trim() && !text(m).includes('"callId":"')), said = text(us.at(-1)), n = q.messages.slice(q.messages.lastIndexOf(us.at(-1))).flatMap((m) => m.content).filter((p) => p.type === 'tool_result').length
-  appendFileSync(${JSON.stringify(join(dir, 'seen'))}, JSON.stringify({ said, n, tools: q.tools.map((t) => t.name), system: q.system.map((p) => p.text).join('\\n') }) + '\\n')
+  appendFileSync(${JSON.stringify(join(dir, 'seen'))}, JSON.stringify({ said, n, choice: q.toolChoice, tools: q.tools.map((t) => t.name), system: q.system.map((p) => p.text).join('\\n') }) + '\\n')
   if (said.includes('余额')) return yield bad('auth', 'DeepSeek account balance is unavailable')
-  if (said.includes('一直做') && !q.toolChoice) { yield* tool('list', { path: '.' }); return }
+  if (said === '写后等待' && n < 2) { yield* n ? tool('shell', { command: 'mkdir -p other' }) : tool('create', { path: 'fresh.txt', text: 'agent' }); return }
+  if (said === '截断') { yield { type: 'part_completed', index: 0, part: { type: 'text', text: '半截正文' } }; return yield { type: 'completed', stopReason: 'max_tokens', providerStopReason: null, usage } }
+  if (said.includes('一直做')) { yield* tool('list', { path: '.' }); return }
   const p = plan(said, n, q.messages.map(text).join('\\n') + '\\n', WS, '', 'harness')
   if (p.say) { for (let i = 0; i < p.say.length; i += 6) { yield { type: 'text_delta', index: 0, text: p.say.slice(i, i + 6) } } yield { type: 'part_completed', index: 0, part: { type: 'text', text: p.say } } }
   if (!p.tool) return yield { type: 'completed', stopReason: 'end_turn', providerStopReason: null, usage }

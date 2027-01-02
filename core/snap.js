@@ -1,5 +1,5 @@
 // 一轮前后各记一次工作区的样子，比出到底改了什么，命令改的、删的也算。
-// 用系统的 git 来比，但索引和内容都放 moyyi 自己的文件夹，用完就清，不碰项目自己的 .git；不是 git 项目也能用。
+// 用系统的 git 来比，但索引和内容都放 Moyyi 自己的文件夹，用完就清，不碰项目自己的 .git；不是 git 项目也能用。
 import { execFile } from 'node:child_process'
 import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -19,8 +19,20 @@ export class Snap {
     try {
       if (!this.dir) await this.open()
       const fresh = (await this.git(['ls-files', '-om', '--exclude-standard', '-z', '--', '.'])).split('\0').filter(Boolean); if (fresh.length > MOST) return this.done()
-      let n = 0; for (const f of fresh) { try { n += lstatSync(join(this.cwd, f)).size } catch {} if (n > BYTES) return this.done() }
-      this.a = await this.tree(); return true
+      // Git 只记能不能执行。趁工作区还没动，另外记普通文件的权限，不把检出的临时副本当真。
+      this.modes = new Map()
+      const inspect = (p) => {
+        try {
+          const s = lstatSync(join(this.cwd, p))
+          if (s.isFile() && !(s.mode & 0o7000)) this.modes.set(p, s.mode & 0o777)
+          return s.size
+        } catch { return 0 }
+      }
+      let n = 0; for (const p of fresh) if ((n += inspect(p)) > BYTES) return this.done()
+      this.a = await this.tree()
+      const tracked = (await this.git(['ls-files', '-z', '--', '.']).catch(() => '')).split('\0').filter(Boolean)
+      if (tracked.length <= MOST) for (const p of tracked) if (!this.modes.has(p)) inspect(p)
+      return true
     } catch { return this.done() }
   }
   async open() {
@@ -57,11 +69,15 @@ export class Snap {
     const size = new Map((await this.git(['cat-file', '--batch-check=%(objectname) %(objectsize)'], 8000, this.old, old.map((x) => x.id + '\n').join(''))).split('\n').map((l) => l.split(' '))); let sum = 0
     const get = old.filter((x) => { const n = Number(size.get(x.id)); return n <= BIG && (sum += n) <= BYTES }), dir = join(this.dir, 'was'), own = { ...this.old, GIT_INDEX_FILE: join(this.dir, 'was.index') }; for (const f of [dir, own.GIT_INDEX_FILE]) rmSync(f, { recursive: true, force: true })
     await this.git(['update-index', '-z', '--index-info'], 8000, own, get.map((x) => `${x.m} ${x.id}\t${x.at}\0`).join('')); await this.git(['checkout-index', '-a', '-f', '-q', `--prefix=${dir}/`], 15000, own)
-    for (const x of get) x.o.f = join(dir, x.at); return out
+    for (const x of get) {
+      x.o.f = join(dir, x.at)
+      if (x.m === '100644' || x.m === '100755') x.o.mode = this.modes.get(x.o.p)
+    }
+    return out
   }
   async ignored(ps) { if (!ps.length) return new Set(); return new Set((await this.git(['check-ignore', '-z', '--no-index', '--', ...ps]).catch(() => '')).split('\0').filter(Boolean)) }
   /** 这一轮用完了，留着下一轮接着用 */
-  rest() { this.a = undefined; this.busy = false }
+  rest() { this.modes = this.a = undefined; this.busy = false }
   /** git 还在写时可能删不净，剩下的下次启动会清 */
-  done() { const d = this.dir; this.dir = this.a = undefined; this.busy = false; if (d) try { rmSync(d, { recursive: true, force: true, maxRetries: 4, retryDelay: 40 }) } catch {}; return false }
+  done() { const d = this.dir; this.dir = this.modes = this.a = undefined; this.busy = false; if (d) try { rmSync(d, { recursive: true, force: true, maxRetries: 4, retryDelay: 40 }) } catch {}; return false }
 }

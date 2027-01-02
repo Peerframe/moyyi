@@ -1,0 +1,40 @@
+# 每次提交都跑核心测试。真的 claude 和 codex 程序 + 假模型：不登录，不用密钥，不花额度
+name: 测试
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    name: 核心测试 ${{ matrix.part }}/2
+    runs-on: macos-15
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # 版本写死，新版先在本机试过再改这里
+      - run: npm install -g @anthropic-ai/claude-code@2.1.345 @openai/codex@0.163.0
+      # 少了哪个，测试会跳过而不是报错，所以先确认都在
+      - run: claude --version && codex --version
+      - run: node --test --test-timeout=60000 --test-concurrency=2 --test-shard=${{ matrix.part }}/2 test/*.test.js
+  app:
+    name: 打包
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run build

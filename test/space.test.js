@@ -39,5 +39,5 @@ createInterface({ input: process.stdin }).on('line', (l) => {
 for (const copy of [false, true]) it(`空间：Codex 自己画的图也收得到${copy ? '，又拷进工作区的只收一次' : ''}`, async ({ app, ws, root, talk, done }) => {
   const png = join(root, '画.png'), bin = join(root, 'codex-draw'); writeFileSync(bin, DRAW(png, copy && ws + '/海边.png'), { mode: 0o755 }); app.bins = { ...app.bins, codex: bin }
   const c = await talk('画一张海边', { to: 'codex' }); await done(c); const z = c.items.findLast((x) => x.k === 'ag'), s = z.parts.find((p) => p.kind === 'draw')
-  assert.equal(s?.out, '海边的傍晚', JSON.stringify(z)); const l = await list(app); assert.deepEqual(l.map((x) => [x.p, x.k, x.id]), [[copy ? ws + '/海边.png' : png, 'pic', c.id]]); assert.equal(c.items.at(-1).k, 'end')
+  assert.equal(s?.out, '海边的傍晚', JSON.stringify(z)); const l = await list(app); assert.deepEqual(l.map((x) => [x.p, x.k, x.id]), [[copy ? ws + '/海边.png' : png, 'pic', c.id]]); assert.equal(c.items.at(-1).k, 'ag')
 })

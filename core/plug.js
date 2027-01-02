@@ -1,4 +1,4 @@
-// 插件：你自己的小改动。单独放在 moyyi 的数据文件夹里，谁更新都冲不掉。
+// 插件：你自己的小改动。单独放在 Moyyi 的数据文件夹里，谁更新都冲不掉。
 // 每个插件一个文件夹：draft/ 是 Agent 在写的，live.mjs 和 live.html 是你点了头、真正在用的，data/ 是它自己存的东西。
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url'
 import { Script } from 'node:vm'
 import { lines, why } from './util.js'
 
-const ME = dirname(fileURLToPath(import.meta.url)), HOST = join(ME, 'plug-host.js'), WAIT = { load: 10000, before: 10000, after: 20000, minute: 30000, day: 40000, page: 20000, tools: 5000, nod: 10000, tool: 30000 }, REST = 20000, MANY = 40
-// 旧的 Node 管不住上网，那就当它会上网，只准读工作区
-const NET = process.allowedNodeEnvironmentFlags.has('--allow-net')
+const ME = dirname(fileURLToPath(import.meta.url)), HOST = join(ME, 'plug-host.js'), WAIT = { load: 10000, before: 10000, after: 20000, minute: 30000, ideas: 10000, idea: 10000, day: 40000, page: 20000, tools: 5000, nod: 10000, tool: 30000 }, REST = 20000, MANY = 40
+// 旧的 Node（25 之前）管不住上网，不上网的插件就再套一层系统沙盒。沙盒打不开，插件也就开不了，不会漏过去
+const NET = process.allowedNodeEnvironmentFlags.has('--allow-net'), SHUT = ['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network*)']
 /** 复制它存的东西去试。同一块盘上是“写时复制”，再大也不占地方 */
 const twin = (a, b) => existsSync(a) ? cp(a, b, { recursive: true, mode: constants.COPYFILE_FICLONE }) : undefined
 const real = (p) => { try { return realpathSync(p) } catch { return p } }
@@ -32,8 +32,8 @@ const named = (x) => (/<title[^>]*>([^<]*)<\/title>/i.exec(x)?.[1] ?? '').replac
 class Host {
   constructor(o) { Object.assign(this, o); this.n = 0 }
   open() {
-    const { file, dir, net, trial } = this, read = net || !NET ? [HOST, file, dir, ...this.ws()] : ['*'], env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TZ', 'TMPDIR'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])); mkdirSync(dir, { recursive: true, mode: 0o700 })
-    const p = this.p = spawn(process.execPath, ['--permission', '--no-warnings', '--max-old-space-size=256', ...(net && NET ? ['--allow-net'] : []), ...[...new Set(read.flatMap((r) => [r, real(r)]))].map((r) => '--allow-fs-read=' + r), ...new Set([dir, real(dir)].map((r) => '--allow-fs-write=' + r)), HOST, file, dir, trial ? 'trial' : ''], { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    const { file, dir, net, trial } = this, shut = !net && !NET, read = net ? [HOST, file, dir, ...this.ws()] : ['*'], env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'TZ', 'TMPDIR'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])); mkdirSync(dir, { recursive: true, mode: 0o700 })
+    const [bin, ...args] = [...(shut ? SHUT : []), process.execPath, '--permission', '--no-warnings', '--max-old-space-size=256', ...(net && NET ? ['--allow-net'] : []), ...[...new Set(read.flatMap((r) => [r, real(r)]))].map((r) => '--allow-fs-read=' + r), ...new Set([dir, real(dir)].map((r) => '--allow-fs-write=' + r)), HOST, file, dir, trial ? 'trial' : '', shut ? 'shut' : ''], p = this.p = spawn(bin, args, { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] })
     const wait = this.wait = new Map(); let err = ''; p.stderr.on('data', (d) => { err = (err + d).slice(-600) }); p.stdin.on('error', () => {}); p.on('error', (e) => { err = e.message })
     lines(p.stdout, (m) => { if (m.note) return this.note?.(m.note); if ('side' in m) return this.side?.(m.side); if (m.oops) { err = m.oops; return } const w = wait.get(m.n); wait.delete(m.n); w?.(m); if (this.p === p) this.rest() })
     p.on('close', () => { if (this.p === p) this.p = undefined; for (const f of wait.values()) f({ bad: err.trim() || '插件意外退出' }); wait.clear() })
@@ -58,7 +58,7 @@ export class Plugs {
   get(id) { return this.all.find((p) => p.id === id) }
   save(p) { const f = this.at(p, 'about.json'); this.sure('plug ' + p.id, () => { if (!this.all.includes(p)) return; writeFileSync(f + '.new', JSON.stringify(p), { mode: 0o600 }); renameSync(f + '.new', f) }); this.seen() }
   /** 给界面看的。还没打开过的，写的是试过的那一版；up 是改好了新的、还没换上 */
-  view() { return this.all.map((p) => { const { id, t, at, on, st, why, bad, chat } = p, { hooks, net, pg, x, ic } = p.hooks ? p : p.next ?? {}; return { id, t, at, on: !!on, st, why, bad, chat, hooks, net, pg, x, ic, side: on ? p.side : undefined, v: p.v, live: !!p.hooks, up: !!on && st === 'ok' && this.newer(p) } }) }
+  view() { return this.all.map((p) => { const { id, t, at, on, st, why, bad, chat, from, ask, gave } = p, { hooks, net, pg, x, ic } = p.hooks ? p : p.next ?? {}; return { id, t, at, on: !!on, st, why, bad, chat, from, ask, gave, hooks, net, pg, x, ic, side: on ? p.side : undefined, v: p.v, live: !!p.hooks, up: !!on && st === 'ok' && this.newer(p) } }) }
 
   /* 写 */
   make(t) {
@@ -78,24 +78,24 @@ export class Plugs {
       const h = new Host({ file, dir, trial: 1, ws: () => [ws] }), step = (o) => ({ agent: 'claude', ws, chat: '试跑', files: [], ...o })
       try {
         const l = await h.call('load'); if (l.bad) return this.mark(p, { why: l.bad }, it); const { hooks, net, about: x, page: asks } = l.v, pg = page === undefined ? undefined : named(page) || p.t, ic = l.v.icon; if (pg) hooks.push('page'); if (ic !== undefined && !(typeof ic === 'string' && /^[MmLlHhVvCcSsQqTtAaZz\d\s.,+-]{2,900}$/.test(ic))) return this.mark(p, { why: 'icon 要写成一条 path 的 d，比如 M3 3h12v12H3z' }, it)
-        if (!hooks.length) return this.mark(p, { why: 'before、after、minute、tools 一个都没有导出，也没有写 page.html' }, it); if (asks && !pg) return this.mark(p, { why: '导出了 page，却没有写 page.html' }, it)
+        if (!hooks.length) return this.mark(p, { why: 'before、after、minute、ideas、tools 一个都没有导出，也没有写 page.html' }, it); if (asks && !pg) return this.mark(p, { why: '导出了 page，却没有写 page.html' }, it)
         const turn = { agent: 'codex', ws, chat: '试跑', said: '改好了。', files: [{ path: join(ws, 'README.md'), add: 1, del: 1 }], how: 'done' }, d = new Date(); d.setHours(0, 0, 0, 0)
-        const runs = [...(hooks.includes('before') ? [step({ kind: 'edit', files: [join(ws, 'README.md')] }), step({ kind: 'edit', agent: 'codex', files: [join(ws, 'new/a.txt'), join(ws, 'README.md')] }), step({ kind: 'run', command: 'npm test' }), step({ kind: 'run', command: 'rm -rf ./old' })].map((a) => ['before', a, a.kind === 'edit' ? '修改文件前' : '运行命令前']) : []), ...(hooks.includes('after') ? [['after', turn, '每轮结束后'], ['after', { ...turn, how: 'stopped', files: [], said: '' }, '停下后']] : []), ...(hooks.includes('minute') ? [['day', { now: d.getTime(), ws }, '每分钟检查时']] : []), ...(asks ? [['page', {}, '页面请求数据时']] : []), ...(hooks.includes('tools') ? [['tools', {}, '列出给 Agent 用的工具时']] : [])]
+        const runs = [...(hooks.includes('before') ? [step({ kind: 'edit', files: [join(ws, 'README.md')] }), step({ kind: 'edit', agent: 'codex', files: [join(ws, 'new/a.txt'), join(ws, 'README.md')] }), step({ kind: 'run', command: 'npm test' }), step({ kind: 'run', command: 'rm -rf ./old' })].map((a) => ['before', a, a.kind === 'edit' ? '修改文件前' : '运行命令前']) : []), ...(hooks.includes('after') ? [['after', turn, '每轮结束后'], ['after', { ...turn, how: 'stopped', files: [], said: '' }, '停下后']] : []), ...(hooks.includes('minute') ? [['day', { now: d.getTime(), ws }, '每分钟检查时']] : []), ...(hooks.includes('ideas') ? [['ideas', { now: d.getTime(), lang: 'zh', autos: [], chats: [{ t: '试跑', ws, files: ['README.md'], said: Array.from({ length: 8 }, (_, i) => ({ at: d.getTime() - i * 864e5, x: '汇总昨天的改动' })) }] }, '准备提问时'], ['idea', { text: '没有找到。[]' }, '读取回复时']] : []), ...(asks ? [['page', {}, '页面请求数据时']] : []), ...(hooks.includes('tools') ? [['tools', {}, '列出给 Agent 用的工具时']] : [])]
         for (const [hook, a, when] of runs) { // 只是看看、又不用填什么的工具，也叫一遍
           const r = await h.call(hook, a); if (r.bad) return this.mark(p, { why: `${when}出错：${r.bad}`, hooks, net, pg, x, ic }, it); if (hook === 'day' && r.v > MANY) return this.mark(p, { why: `每天会提醒 ${r.v} 次，过于频繁。同一件事只提醒一次`, hooks, net, pg, x, ic }, it); if (hook === 'tools') runs.push(...r.v.filter((t) => t.read && !t.in.required.length).map((t) => ['tool', { k: t.n, a: {}, c: { pics: [], ws, agent: 'claude', chat: '试跑' } }, `Agent 用 ${t.n} 时`])) }
         return this.mark(p, { hooks, net, pg, x, ic }, it)
       } finally { h.close() }
     } finally { rmSync(root, { recursive: true, force: true, maxRetries: 5 }) }
   }
-  mark(p, { why, ...next }, code = '') { if (!this.all.includes(p)) return p; Object.assign(p, { st: why ? 'bad' : 'ok', why, tried: hash(code), next }); this.save(p); return p }
+  mark(p, { why, ...next }, code = '') { if (!this.all.includes(p)) return p; delete p.gave; Object.assign(p, { st: why ? 'bad' : 'ok', why, tried: hash(code), next }); this.save(p); return p }
 
   /* 现成的 */
-  /** 跟着 moyyi 一起来、还没装的 */
-  goods() { return [...this.stock].filter(([k]) => !this.all.some((p) => p.from === k)).map(([k, { t, x, ic }]) => ({ k, t, x, ic })) }
+  /** 跟着 Moyyi 一起来、还没装的 */
+  goods() { return [...this.stock].filter(([k]) => !this.all.some((p) => p.from === k)).map(([k, { t, x, ic, hooks }]) => ({ k, t, x, ic, hooks })) }
   lay(p, a, b) { for (const [f, x] of [['draft/index.mjs', a], ['draft/page.html', b]]) if (x === undefined) rmSync(this.at(p, f), { force: true }); else writeFileSync(this.at(p, f), x, { mode: 0o600 }) }
   /** 装上一个现成的。跟自己写的一样，先试过才打开，以后也能改 */
-  async take(k) { const s = this.stock.get(k); if (!s || this.all.some((p) => p.from === k)) return; const p = this.make(s.t); p.from = k; this.lay(p, s.a, s.b); await this.try(p); if (p.st === 'ok') { p.sum = s.sum; this.use(p) } return p }
-  /** moyyi 带来了新的一版：你没改过的跟着换，改过的不动。新的试不过，就还用原来的 */
+  async take(k) { const s = this.stock.get(k), old = this.all.find((p) => p.from === k); if (!s || (old && (old.st !== 'bad' || old.on || old.hooks))) return; const p = old ?? this.make(s.t); p.from = k; this.lay(p, s.a, s.b); await this.try(p); if (p.st === 'ok') { p.sum = s.sum; this.use(p) } return p }
+  /** Moyyi 带来了新的一版：你没改过的跟着换，改过的不动。新的试不过，就还用原来的 */
   async renew() {
     for (const p of [...this.all]) {
       const s = this.stock.get(p.from), a = this.code(p), b = this.code(p, 'draft/page.html'), was = p.on; if (!s || !p.sum || s.sum === p.sum || p.st !== 'ok' || hash(this.both(p) ?? '') !== p.sum || hash(this.both(p, 1) ?? '') !== p.sum) continue
@@ -128,7 +128,7 @@ export class Plugs {
     if (JSON.stringify(side) !== JSON.stringify(p.side)) { p.side = side; this.save(p) }
   }
   /** 工作区变了，上网的插件能读的地方也跟着变，下次用时重开 */
-  moved() { for (const p of this.all) if (p.net || !NET) this.shut(p) }
+  moved() { for (const p of this.all) if (p.net) this.shut(p) }
   /** 页面来要东西没要到，由那一页自己说；别的没跑成，记在插件头上 */
   async call(p, hook, a) { const r = await this.host(p).call(hook, a); if (hook === 'page' || hook === 'nod') return r; if (p.pg && hook !== 'tools') this.did(p); if (hook === 'tool') return r; // 工具没做成，直接告诉 Agent
     if (r.bad && p.on) this.hurt(p, r.bad); else if (!r.bad && p.bad) { delete p.bad; this.save(p) } return r }
@@ -156,6 +156,6 @@ export class Plugs {
 /** 看看带来了哪些。名字、说明、图标都从它自己的文件里读，不另外写一份 */
 function stock(dir) {
   const m = new Map(); if (!dir || !existsSync(dir)) return m
-  for (const k of readdirSync(dir).sort()) { const get = (f) => { try { return readFileSync(join(dir, k, f), 'utf8') } catch {} }, a = get('index.mjs'), b = get('page.html'), val = (n) => new RegExp(`^export const ${n} = '([^'\\n]*)'`, 'm').exec(a)?.[1]; if (a) m.set(k, { a, b, t: b && named(b) || k, x: val('about'), ic: val('icon'), sum: hash(b === undefined ? a : a + '\0' + b) }) } return m
+  for (const k of readdirSync(dir).sort()) { const get = (f) => { try { return readFileSync(join(dir, k, f), 'utf8') } catch {} }, a = get('index.mjs'), b = get('page.html'), val = (n) => new RegExp(`^export const ${n} = '([^'\\n]*)'`, 'm').exec(a)?.[1]; if (a) m.set(k, { a, b, t: b && named(b) || val('name') || k, x: val('about'), ic: val('icon'), hooks: ['before', 'after', 'minute', 'page', 'tools'].filter((n) => new RegExp(`^export (async )?(function|const) ${n}\\b`, 'm').test(a)), sum: hash(b === undefined ? a : a + '\0' + b) }) } return m
 }
 const hash = (x) => createHash('sha1').update(x).digest('hex').slice(0, 12)

@@ -28,7 +28,7 @@ test.describe('找得到、记得住、喊得到', { concurrency: 4 }, () => {
   })
   it('拿掉一个工作区：对话和文件都还在', async ({ app, ws, talk, done }) => { const c = await done(await talk('你好')); await app.do({ c: 'forget', path: ws }); assert.deepEqual(app.set.ws, []); assert.ok(app.chats.has(c.id)); assert.ok(existsSync(ws)); await talk('还能接着说', { id: c.id }); await done(c); assert.equal(c.items.length, 4) })
   it('喊你时说清是哪段、什么事；你自己停下的不喊', async ({ app, talk, done, ask, until }) => {
-    const l = () => app.ev.filter((m) => m.e === 'call').map((m) => [m.id, m.x]), c = await talk('删掉 old'), a = await ask(c); assert.deepEqual(l(), [[c.id, 'Claude Code 请求删除文件']]); await app.do({ c: 'answer', id: c.id, ask: a.id, ok: true }); await done(c); assert.deepEqual(l()[1], [c.id, '已完成，请确认改动']); assert.equal(app.ev.findLast((m) => m.e === 'call').t, c.t)
+    const l = () => app.ev.filter((m) => m.e === 'call').map((m) => [m.id, m.x]), c = await talk('删掉 old'), a = await ask(c); assert.deepEqual(l(), [[c.id, 'Claude Code 请求删除文件']]); await app.do({ c: 'answer', id: c.id, ask: a.id, ok: true }); await done(c); assert.deepEqual(l()[1], [c.id, '已完成，修改 1 个文件']); assert.equal(app.ev.findLast((m) => m.e === 'call').t, c.t)
     const d = await done(await talk('你好', { to: 'codex' })); assert.deepEqual(l()[2], [d.id, 'Codex 已回复']); const e = await done(await talk('没额度')); assert.deepEqual(l()[3], [e.id, 'Claude Code 会员额度已用完']); const f = await talk('慢慢来', { perm: 'free' }); await until(() => f.items.at(-1).parts?.some((p) => p.on)); await app.do({ c: 'stop', id: f.id }); await done(f); assert.equal(l().length, 4)
   })
   it('额度还剩多少：做事时顺带收到的', async ({ app, model, talk, done }) => {
