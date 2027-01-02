@@ -1,9 +1,11 @@
 // 连接器：两家各自的设置里看、加、开关、移除。都在测试自己的文件夹里，碰不到你的设置
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { guess, linkOf } from '../core/link.js'
+import { guess, LINK, linkOf, signs } from '../core/link.js'
+import { fakeLogin } from './fake-service.js'
 import { cx, it } from './kit.js'
 
 const CMD = `node ${resolve('test/mcp.mjs')}`
@@ -17,6 +19,21 @@ test.describe('连接器', { concurrency: 4 }, () => {
   test('只给一行，名称自己取：网址看域名，命令看程序名；重名的加上编号', () => {
     for (const [x, n, k] of [['https://api.githubcopilot.com/mcp/', 'githubcopilot', 'url'], ['https://mcp.notion.com/mcp', 'notion', 'url'], ['npx -y @modelcontextprotocol/server-filesystem /tmp/x', 'filesystem', 'cmd'], ['postgres-mcp --port 1', 'postgres', 'cmd']]) { const g = guess(x, []); assert.deepEqual([g.n, !!g[k]], [n, true], x); assert.equal(linkOf(g).bad, undefined, x) }
     const a = guess('https://mcp.notion.com/mcp', []).n; assert.notEqual(guess('https://mcp.notion.com/mcp', [a]).n, a)
+  })
+  test('问得出能不能用浏览器登录；问不清楚的当作能', async () => {
+    for (const [reg, yes] of [['', false], ['dcr', true], ['cimd', true], ['none', true]]) { const s = await fakeLogin(reg); assert.equal(await signs(s.url), yes, reg || '都不支持'); s.close() }
+    const gone = await fakeLogin(); gone.close(); assert.equal(await signs(gone.url), true, '连不上'); const slow = createServer(() => {}); await new Promise((ok) => slow.listen(0, '127.0.0.1', ok)); const t = Date.now(); assert.equal(await signs(`http://127.0.0.1:${slow.address().port}/mcp`, 300), true, '一直不回'); assert.ok(Date.now() - t < 2000); slow.closeAllConnections(); slow.close()
+    const open = createServer((q, r) => { r.writeHead(200, { 'content-type': 'application/json' }); r.end('{}') }); await new Promise((ok) => open.listen(0, '127.0.0.1', ok)); assert.equal(await signs(`http://127.0.0.1:${open.address().port}/mcp`), true, '不用登录'); open.close()
+    const lure = createServer((q, r) => { r.writeHead(401, { 'www-authenticate': 'Bearer resource_metadata="file:///etc/hosts"' }); r.end() }); await new Promise((ok) => lure.listen(0, '127.0.0.1', ok)); assert.equal(await signs(`http://127.0.0.1:${lure.address().port}/mcp`), true, '乱给的地址不去'); lure.close()
+  })
+  it('不能用浏览器登录的不添加，两家的设置都不动；能的照常', async ({ app, root }) => {
+    const no = await fakeLogin(), yes = await fakeLogin('dcr'), saved = () => [join(root, 'codex/config.toml'), join(root, 'cfg/.claude.json')].map((f) => { try { return readFileSync(f, 'utf8') } catch { return '' } }).join('')
+    try {
+      await step(app, { do: 'look' }); const r = await step(app, { do: 'add', x: no.url, to: ['claude', 'codex'] }); assert.equal(r.bad, '这个服务不能用浏览器登录，请使用 Agent 自己的命令添加'); assert.ok(!saved().includes(no.url))
+      const y = await step(app, { do: 'add', n: 'ok1', url: yes.url, to: ['claude', 'codex'] }); assert.equal(y.bad, undefined); assert.deepEqual([y.at('ok1').claude.st, y.at('ok1').codex.st], ['login', 'login'])
+      // 用它自己的命令带着令牌加过的，打开另一家时令牌带不过去，也先说清
+      await LINK.claude.add(app.bins.claude, app.env, 'tok', { url: no.url }); await step(app, { do: 'look' }); const z = await step(app, { do: 'turn', n: 'tok', a: 'codex', on: true }); assert.equal(z.bad, '无法更改：这个服务不能用浏览器登录，请使用 Agent 自己的命令添加'); assert.ok(!readFileSync(join(root, 'codex/config.toml'), 'utf8').includes('tok'))
+    } finally { no.close(); yes.close() }
   })
   it('从一行添加：同一个不能加两次', async ({ app }) => {
     await step(app, { do: 'look' }); const r = await step(app, { do: 'add', x: CMD, to: ['claude'] }); assert.equal(r.bad, undefined); assert.equal(r.l.length, 1); assert.match((await step(app, { do: 'add', x: CMD, to: ['claude'] })).bad, /已经添加过/)

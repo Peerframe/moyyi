@@ -60,6 +60,21 @@ export function linkOf({ n, url, cmd }) {
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname))) return { bad: '请使用 https 网址' }
   return { to: { url: u.href } }
 }
+/**
+ * 要登录的服务，能不能在浏览器里登录。两家都靠它的登录服务让程序自己登记；不支持的（比如 GitHub）点了登录也只会失败。
+ * 只有明确不支持才返回 false，不用登录、连不上、问不清楚的都当作能
+ */
+export async function signs(url, ms = 6000) {
+  const signal = AbortSignal.timeout(ms), here = new URL(url), local = here.protocol === 'http:'
+  const json = async (x) => { try { const u = new URL(x); if (u.protocol !== 'https:' && !(local && u.origin === here.origin)) return; const r = await fetch(u, { signal, headers: { accept: 'application/json' } }); return r.ok ? await r.json() : void await r.body?.cancel() } catch {} }
+  const first = async (l, ok) => { for (const x of l) { const v = await json(x); if (v && ok(v)) return v } }, path = (u) => u.pathname.replace(/\/$/, '')
+  try {
+    const r = await fetch(here, { method: 'POST', signal, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'moyyi', version: '1.0.0' } } }) }); await r.body?.cancel(); if (r.status !== 401) return true
+    const k = '/.well-known/', told = /resource_metadata="([^"]+)"/.exec(r.headers.get('www-authenticate') ?? '')?.[1], own = await first([told, `${here.origin}${k}oauth-protected-resource${path(here)}`, `${here.origin}${k}oauth-protected-resource`].filter(Boolean), (v) => Array.isArray(v.authorization_servers) && v.authorization_servers.length)
+    const u = new URL(own?.authorization_servers[0] ?? here.origin), at = await first([`${u.origin}${k}oauth-authorization-server${path(u)}`, `${u.origin}${k}openid-configuration${path(u)}`, `${u.origin}${path(u)}${k}openid-configuration`], (v) => v.authorization_endpoint)
+    return !at || !!(at.registration_endpoint || at.client_id_metadata_document_supported)
+  } catch { return true }
+}
 /** 只填了一个网址或一条命令：认出是哪一种，再从里面取个名字。重名的后面加数字 */
 export function guess(x, taken = []) {
   x = String(x ?? '').trim(); const site = /^https?:\/\//i.test(x) ? x : /^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(x) && !/\.(m?js|py|sh)$/.test(x) ? `https://${x}` : undefined; let n = ''
@@ -72,5 +87,6 @@ export function guess(x, taken = []) {
 export const copyable = (x) => NAME.test(x?.n ?? '') && (x.to.url ? !new URL(x.to.url).search : x.to.cmd.length > 0)
 /** 送到界面上的样子，不带完整的地址和命令 */
 export const shown = (x) => ({ st: x.st, tools: x.tools, why: x.why, own: x.own, at: spot(x.to), kind: x.to.url ? 'url' : 'cmd' })
+export const NOSIGN = '这个服务不能用浏览器登录，请使用 Agent 自己的命令添加'
 /** 名字能放进登录命令里吗 */
 export const plain = (n) => NAME.test(n)

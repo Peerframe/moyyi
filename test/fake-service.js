@@ -19,3 +19,15 @@ export async function fakeService({ key = 'sk-good-1234', list = [{ id: 'kimi-k3
   })
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); return { url: `http://127.0.0.1:${s.address().port}`, seen, tries, state, close: () => s.close() }
 }
+
+/** 在这台电脑上装成一个要登录的连接器。reg 是它的登录服务支不支持程序自动登记：dcr、cimd，空的是都不支持（GitHub 就是这样），none 是什么都问不到 */
+export async function fakeLogin(reg = '') {
+  const hits = [], s = createServer((q, r) => {
+    const at = `http://127.0.0.1:${s.address().port}`, say = (code, o, head = {}) => { r.writeHead(code, { 'content-type': 'application/json', ...head }); r.end(JSON.stringify(o)) }; hits.push(`${q.method} ${q.url}`); q.resume()
+    if (q.url === '/mcp') return say(401, {}, { 'www-authenticate': reg === 'none' ? 'Bearer' : `Bearer error="invalid_request", resource_metadata="${at}/.well-known/oauth-protected-resource/mcp"` })
+    if (reg !== 'none' && q.url === '/.well-known/oauth-protected-resource/mcp') return say(200, { resource: `${at}/mcp`, authorization_servers: [`${at}/login/oauth`] })
+    if (reg !== 'none' && q.url === '/.well-known/oauth-authorization-server/login/oauth') return say(200, { issuer: `${at}/login/oauth`, authorization_endpoint: `${at}/a`, token_endpoint: `${at}/t`, response_types_supported: ['code'], ...(reg === 'dcr' && { registration_endpoint: `${at}/r` }), ...(reg === 'cimd' && { client_id_metadata_document_supported: true }) })
+    say(404, {})
+  })
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); return { url: `http://127.0.0.1:${s.address().port}/mcp`, hits, close: () => s.close() }
+}

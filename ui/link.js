@@ -29,7 +29,7 @@ const addWire = () => { S.dlg = { k: 'wadd', x: '', to: FREE.filter((a) => S.age
 function wirePage() {
   const w = S.wires ?? {}, l = w.l, bad = [S.wireBad && C(S.wireBad), w.lost?.length ? T`无法读取 ${w.lost.map((a) => WHO[a]).join(T('、'))} 的连接器` : null].filter(Boolean)
   return [pgHead(T('连接器'), T('让 Agent 使用其他软件和服务'), {}, w.busy && l ? spin(T('正在读取')) : null, l?.length ? btn(T('添加连接器'), addWire) : null), bad.length ? h('p', { class: 'ero', role: 'alert' }, bad.join(T('。'))) : null,
-    !l ? h('p', { class: 'nil' }, spin(T('正在读取')), T('正在读取')) : !l.length ? vacant(ic('link1', 22), T('还没有连接器'), [T('例如 GitHub、Notion 或数据库。'), T('添加一次，Claude Code 和 Codex 都可以使用。')], btn(T('添加连接器'), addWire, 'pr'))
+    !l ? h('p', { class: 'nil' }, spin(T('正在读取')), T('正在读取')) : !l.length ? vacant(ic('link1', 22), T('还没有连接器'), [T('例如 Notion、Linear 或数据库。'), T('添加一次，Claude Code 和 Codex 都可以使用。')], btn(T('添加连接器'), addWire, 'pr'))
       : [h('div', { class: 'lkh' }, h('span'), h('span'), FREE.map((a) => h('span', { title: WHO[a] }, logo(a, 16)))), h('div', { class: 'gc' }, l.map(wireRow)), h('p', { class: 'fo0' }, T('在这里添加或移除连接器，也会修改 Claude Code 和 Codex 自己的设置。登录信息由它们保存，Moyyi 不会读取。Claude Code 的开关只在 Moyyi 中有效。仅可查看的对话不使用连接器。'))]]
 }
 /** 选给谁用：带图标的按钮，能选几个 */

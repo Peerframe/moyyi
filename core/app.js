@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { copyable, guess, LINK, linkOf, plain, shown } from './link.js'
+import { copyable, guess, LINK, linkOf, NOSIGN, plain, shown, signs } from './link.js'
 import { execFile } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative } from 'node:path'
@@ -252,13 +252,13 @@ export class App {
     if (m.do === 'look') return this.links(); if (m.do === 'add' && m.x !== undefined) m = { ...m, ...guess(m.x, Object.values(this.wires ?? {}).flatMap((l) => (l ?? []).map((y) => y.n))) }; const say = (bad) => this.emit({ e: 'link', do: m.do, n: m.n, bad }), at = (a) => this.wires?.[a]?.find((x) => x.n === m.n), go = (a, f, ...r) => LINK[a][f](this.bins[a], this.env, m.n, ...r)
     const mute = (on) => { const s = new Set(this.set.mute); if (on) s.delete(m.n); else s.add(m.n); this.set.mute = [...s]; this.keepSet() }, all = FREE.filter((a) => this.bins[a])
     if (m.do === 'add') {
-      const { to, bad } = linkOf(m), who = all.filter((a) => m.to?.includes(a)); if (bad) return say(bad); if (!who.length) return say('请选择至少一个 Agent'); if (all.some(at)) return say('已有同名的连接器'); if (m.x !== undefined && Object.values(this.wires ?? {}).some((l) => l?.some((y) => to.url ? y.to.url === to.url : y.to.cmd?.join(' ') === to.cmd.join(' ')))) return say('已经添加过这个连接器')
+      const { to, bad } = linkOf(m), who = all.filter((a) => m.to?.includes(a)); if (bad) return say(bad); if (!who.length) return say('请选择至少一个 Agent'); if (all.some(at)) return say('已有同名的连接器'); if (m.x !== undefined && Object.values(this.wires ?? {}).some((l) => l?.some((y) => to.url ? y.to.url === to.url : y.to.cmd?.join(' ') === to.cmd.join(' ')))) return say('已经添加过这个连接器'); if (to.url && !await signs(to.url)) return say(NOSIGN)
       for (const a of who) { const x = await go(a, 'add', to); if (x) { await this.links(); return say(`无法添加到 ${NAME[a]}：${x}`) } } mute(true); await this.links(); return say()
     }
     if (m.do === 'turn' && all.includes(m.a)) {
       const x = at(m.a), y = all.map(at).find(Boolean); if (!y) return; let bad
       if (x) { if (m.a === 'claude') { mute(m.on); if (!m.on || x.st !== 'off') return this.emit({ e: 'links', ...this.wired() }) } else if (x.own) bad = await go(m.a, 'turn', !!m.on); else bad = '由插件提供，请在 Codex 中更改' }
-      else if (m.on) { bad = copyable(y) ? await go(m.a, 'add', y.to) : '地址中可能包含密钥，请使用 Agent 自己的命令添加'; if (!bad && m.a === 'claude') mute(true) }
+      else if (m.on) { bad = !copyable(y) ? '地址中可能包含密钥，请使用 Agent 自己的命令添加' : y.to.url && !await signs(y.to.url) ? NOSIGN : await go(m.a, 'add', y.to); if (!bad && m.a === 'claude') mute(true) }
       if (bad) { this.emit({ e: 'links', ...this.wired() }); return say(`无法更改：${bad}`) } return this.links()
     }
     if (m.do === 'drop') { for (const a of all) if (at(a)?.own) { const x = await go(a, 'drop'); if (x) { await this.links(); return say(`无法从 ${NAME[a]} 移除：${x}`) } } mute(true); return this.links() }

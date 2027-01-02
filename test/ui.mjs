@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'; import fs from 'node:fs'; import pa
 const [engine = 'webkit', only] = process.argv.slice(2), pw = createRequire(process.env.PW)('playwright-core')
 const R = path.dirname(import.meta.dirname), OUT = process.env.OUT; fs.mkdirSync(OUT, { recursive: true })
 const { App } = await import(R + '/core/app.js'), { Store } = await import(R + '/core/store.js'), { cleanEnv, find } = await import(R + '/core/util.js'), { Plugs } = await import(R + '/core/plug.js'), { codexHome, fakeModel } = await import(R + '/test/fake-model.js')
-const { fakeService } = await import(R + '/test/fake-service.js'), { ask } = await import(R + '/core/util.js'); const { fakeHarness, real } = await import(R + '/test/fake-harness.js') // 没有 TEST_HARNESS 时跳过 Harness 的场景
+const { fakeLogin, fakeService } = await import(R + '/test/fake-service.js'), { ask } = await import(R + '/core/util.js'); const { fakeHarness, real } = await import(R + '/test/fake-harness.js') // 没有 TEST_HARNESS 时跳过 Harness 的场景
 const PATH = process.env.PATH + ':/opt/homebrew/bin:' + os.homedir() + '/.local/bin', bins = await (await import('../core/agents.js')).locate(PATH, process.env)
 const sh = (cwd, ...a) => execFileSync('git', a, { cwd, stdio: 'pipe', timeout: 20000 }).toString().trim()
 const browser = await pw[engine].launch({ executablePath: process.env.EXE }); const res = []
@@ -245,7 +245,7 @@ it('98-link', async ({ page, shot, ok, app, ws }) => {
   for (const n of ['files', 'notes']) fs.writeFileSync(`${ws}/${n}-mcp.mjs`, `import '${pathToFileURL(SRV)}'\n`)
   await wires(page); await page.getByText('还没有连接器').waitFor({ timeout: 20000 }); await shot('-none')
   const add = async (x, only) => { await btn(page, '添加连接器').click(); await page.fill('#wx', x); if (only) await page.locator('.xd').getByRole('button', { name: 'Codex' }).click() }, done = () => btn(page, '添加').click()
-  await add('http://example.com/mcp'); await done(); await page.locator('.xd .ero').waitFor(); await shot('-bad'); await page.fill('#wx', `node "${ws}/files-mcp.mjs"`); await shot('-add'); await done(); await page.getByText('已连接，2 个工具').waitFor({ timeout: 20000 })
+  await add('http://example.com/mcp'); await done(); await page.locator('.xd .ero').waitFor(); await shot('-bad'); const gh = await fakeLogin(); await page.fill('#wx', gh.url); await done(); await page.getByText('这个服务不能用浏览器登录').waitFor({ timeout: 20000 }); await shot('-nosign'); gh.close(); ok(await page.inputValue('#wx') === gh.url, '填的还在'); await page.fill('#wx', `node "${ws}/files-mcp.mjs"`); await shot('-add'); await done(); await page.getByText('已连接，2 个工具').waitFor({ timeout: 20000 })
   await add(`node "${ws}/notes-mcp.mjs"`, 1); await done(); await page.getByText('已连接，2 个工具，来自 Claude Code 的设置').waitFor({ timeout: 20000 })
   await add('postgres-mcp --port 1'); await done(); await page.getByText('无法启动：找不到 postgres-mcp').waitFor({ timeout: 20000 }); await shot()
   await btn(page, '查看').click(); await shot('-info'); await btn(page, '移除').click(); await btn(page, '确认移除').click(); await page.waitForFunction(() => S.wires.l.length === 2 && !S.wires.busy, null, { timeout: 20000 })
