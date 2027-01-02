@@ -95,6 +95,8 @@ export function runCodex({ bin, cwd, env, text, pics, heard: wish = text, resume
     const c = await call('config/read', { includeLayers: false }).catch(() => null); base.config = { project_doc_fallback_filenames: [...new Set([...c?.config?.project_doc_fallback_filenames ?? [], 'CLAUDE.md'])] }
     // 只看不改时，插件和外接工具整个关掉
     aside = { 'features.plugins': false, 'features.apps': false, ...Object.fromEntries(Object.keys(c?.config?.mcp_servers ?? {}).filter((k) => /^[\w-]+$/.test(k)).map((k) => [`mcp_servers.${k}.enabled`, false])) }; if (perm === 'view') Object.assign(base.config, aside)
+    // 会改东西的外接工具都先问。它默认只问标了会删会毁的，新建一类的不问就做。你自己设过的不动
+    const firm = 'default_tools_approval_mode'; if (perm !== 'view' && perm !== 'free') { for (const [k, v] of Object.entries(c?.config?.mcp_servers ?? {})) if (/^[\w-]+$/.test(k) && !v?.[firm]) base.config[`mcp_servers.${k}.${firm}`] = 'writes'; if (!c?.config?.apps?._default?.[firm]) base.config[`apps._default.${firm}`] = 'writes' }
     base.config['features.default_mode_request_user_input'] = true // 平时也能给出选项让你点，它默认只在计划时才能
     if (desk) Object.assign(base.config, Object.fromEntries(Object.entries({ ...NC(desk), enabled: true, default_tools_approval_mode: 'approve', tool_timeout_sec: 86400 }).map(([k, v]) => [`mcp_servers.moyyi.${k}`, v]))) // 要不要问你由 Moyyi 管，它自己不用再问；等你点头可能要很久
     // 选了就用选的；改回默认时，它会沿用这段对话上次的，所以要把默认的那个说出来
